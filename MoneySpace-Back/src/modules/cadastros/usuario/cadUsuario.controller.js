@@ -51,11 +51,10 @@ function _ocultarCpf(usuario) {
 async function listarUsuarios(req, res) {
   try {
     //1º passo: busca família, membros e o papel de quem chamou
-    const [familia, usuarios, papelSolicitante] = await Promise.all([
-      buscarFamiliaAtualRepository(req.db),
-      listarUsuariosRepository(req.db),
-      buscarPapelRepository(req.db, req.user.id)
-    ]);
+    //em sequência: as consultas usam o mesmo client da transação (req.db)
+    const familia = await buscarFamiliaAtualRepository(req.db);
+    const usuarios = await listarUsuariosRepository(req.db);
+    const papelSolicitante = await buscarPapelRepository(req.db, req.user.id);
 
     //2º passo: diz se quem chamou pode editar (Admin da família ou dono do app)
     const podeEditar = papelSolicitante?.role === 'Admin' || papelSolicitante?.is_master === true;

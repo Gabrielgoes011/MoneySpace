@@ -14,16 +14,12 @@ import {
   buscarRelatorioPendencias
 } from '../../services/relatorioService';
 import {
-  gerarPdfRelatorioFatura,
   montarTextoResumo,
-  gerarPdfRelatorioSemanal,
   montarTextoSemanal,
-  gerarPdfRelatorioPendencias,
   montarTextoPendencias,
-  descreverParteRateio,
-  compartilharRelatorioPdf
-} from '../../utils/relatorioFatura';
-import { moedaTela as moeda } from '../../utils/formatar';
+  descreverParteRateio
+} from '../../utils/relatorioTexto';
+import { moedaTela as moeda, categoriaTela } from '../../utils/formatar';
 
 // Bloco de um número do resumo (totais e reserva)
 function Indicador({ rotulo, valor, destaque = false }) {
@@ -106,6 +102,8 @@ export default function Relatorios() {
 
   // Gera o relatório da aba escolhida (cada aba tem a sua busca e o seu estado)
   const gerar = () => {
+    //adianta o download do gerador de PDF enquanto o relatório carrega, para o compartilhar responder na hora
+    import('../../utils/relatorioFatura').catch(() => {});
     setGerando(true);
     const buscar = {
       geral: buscarRelatorioFatura,
@@ -123,11 +121,12 @@ export default function Relatorios() {
       .finally(() => setGerando(false));
   };
 
-  // Monta o PDF da aba escolhida
-  const montarPdf = () => {
-    if (aba === 'geral') return gerarPdfRelatorioFatura(relatorio);
-    if (aba === 'semanal') return gerarPdfRelatorioSemanal(relatorioSemanal, formatoSemanal === 'resumido');
-    return gerarPdfRelatorioPendencias(relatorioPendencias);
+  // Monta o PDF da aba escolhida. O gerador (jsPDF) é pesado: só é baixado quando o usuário pede o PDF.
+  const montarPdf = async () => {
+    const geradorPdf = await import('../../utils/relatorioFatura');
+    if (aba === 'geral') return geradorPdf.gerarPdfRelatorioFatura(relatorio);
+    if (aba === 'semanal') return geradorPdf.gerarPdfRelatorioSemanal(relatorioSemanal, formatoSemanal === 'resumido');
+    return geradorPdf.gerarPdfRelatorioPendencias(relatorioPendencias);
   };
 
   // Monta o texto curto da aba escolhida (para o WhatsApp e para copiar)
@@ -139,8 +138,9 @@ export default function Relatorios() {
 
   // Abre a folha de compartilhar (WhatsApp) com o PDF; sem suporte, baixa o arquivo.
   const compartilhar = async () => {
-    const { doc, nomeArquivo } = montarPdf();
     try {
+      const { doc, nomeArquivo } = await montarPdf();
+      const { compartilharRelatorioPdf } = await import('../../utils/relatorioFatura');
       const resultado = await compartilharRelatorioPdf(doc, nomeArquivo, montarTexto());
       if (resultado === 'baixado') toast.success('PDF baixado. Envie pelo WhatsApp.');
     } catch {
@@ -148,9 +148,13 @@ export default function Relatorios() {
     }
   };
 
-  const baixar = () => {
-    const { doc, nomeArquivo } = montarPdf();
-    doc.save(nomeArquivo);
+  const baixar = async () => {
+    try {
+      const { doc, nomeArquivo } = await montarPdf();
+      doc.save(nomeArquivo);
+    } catch {
+      toast.danger('Não foi possível gerar o PDF.');
+    }
   };
 
   const copiarResumo = () => {
@@ -266,7 +270,7 @@ export default function Relatorios() {
               <Card.Content className="gap-2">
                 {relatorio.porCategoria.map((c) => (
                   <div key={c.nome} className="flex justify-between gap-2 text-sm">
-                    <span>{c.nome} <span className="text-muted">({c.quantidade})</span></span>
+                    <span>{categoriaTela(c.nome)} <span className="text-muted">({c.quantidade})</span></span>
                     <span className="font-semibold tabular-nums">{moeda(c.total)}</span>
                   </div>
                 ))}

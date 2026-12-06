@@ -73,14 +73,13 @@ async function buscarDashboard(req, res) {
     }
 
     //6º passo: busca o restante das infos do painel pela competência da fatura (igual à tela de Faturas)
-    const [competencias, resumo, saldoReserva, portadores, categorias, semCategoria] = await Promise.all([
-      listarCompetenciasRepository(req.db, idCartao),
-      resumoPeriodoRepository(req.db, competenciaInformada, idCartao),
-      saldoReservaPeriodoRepository(req.db, competenciaInformada, idCartao),
-      totalPorUsuarioRepository(req.db, competenciaInformada, idCartao),
-      totalPorCategoriaRepository(req.db, competenciaInformada, idCartao),
-      totalSemCategoriaRepository(req.db, competenciaInformada, idCartao)
-    ]);
+    //em sequência: todas as consultas usam o mesmo client da transação (req.db)
+    const competencias = await listarCompetenciasRepository(req.db, idCartao);
+    const resumo = await resumoPeriodoRepository(req.db, competenciaInformada, idCartao);
+    const saldoReserva = await saldoReservaPeriodoRepository(req.db, competenciaInformada, idCartao);
+    const portadores = await totalPorUsuarioRepository(req.db, competenciaInformada, idCartao);
+    const categorias = await totalPorCategoriaRepository(req.db, competenciaInformada, idCartao);
+    const semCategoria = await totalSemCategoriaRepository(req.db, competenciaInformada, idCartao);
 
     //7º passo: porcentagem de cada linha sobre o total do período (pg devolve NUMERIC como texto)
     const totalGeral = Number(resumo.total);

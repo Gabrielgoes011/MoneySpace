@@ -3,7 +3,7 @@
 // e o WhatsApp aparece nela. Sem suporte, o arquivo é baixado.
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
-import { moeda } from './formatar';
+import { moeda, categoriaTela } from './formatar';
 
 const ROTULO_STATUS = {
   'na hora': 'Na hora',
@@ -80,7 +80,7 @@ export function gerarPdfRelatorioFatura(relatorio) {
   autoTable(doc, {
     startY: y,
     head: [['Categoria', 'Lancamentos', 'Total']],
-    body: porCategoria.map((c) => [c.nome, String(c.quantidade), moeda(c.total)]),
+    body: porCategoria.map((c) => [categoriaTela(c.nome), String(c.quantidade), moeda(c.total)]),
     theme: 'striped',
     headStyles: { fillColor: VERDE },
     margin: { left: MARGEM, right: MARGEM },
@@ -97,7 +97,7 @@ export function gerarPdfRelatorioFatura(relatorio) {
       l.estabelecimento,
       l.portador,
       l.parcela ?? '-',
-      l.categoria,
+      categoriaTela(l.categoria),
       ROTULO_STATUS[l.statusTransacao] ?? l.statusTransacao,
       moeda(l.valor),
     ]),
@@ -119,24 +119,6 @@ export function gerarPdfRelatorioFatura(relatorio) {
 
   const nomeArquivo = `fatura-${cabecalho.competencia}-${cabecalho.finalCartao}.pdf`;
   return { doc, nomeArquivo };
-}
-
-// Texto curto para mandar no WhatsApp (resumo que cabe numa mensagem).
-export function montarTextoResumo(relatorio) {
-  const { cabecalho, resumo, porPortador } = relatorio;
-  const linhasPorPessoa = porPortador.map((p) => `- ${p.nome}: ${moeda(p.total)}`).join('\n');
-
-  return [
-    `*${cabecalho.titulo} - ${cabecalho.nomeCartao} ${cabecalho.finalCartao}*`,
-    `Fecha ${cabecalho.dataFechamento} | vence ${cabecalho.dataVencimento}`,
-    '',
-    `Total da fatura: *${moeda(resumo.totalGeral)}*`,
-    `Na hora: ${moeda(resumo.totalNaHora)} | Pendente: ${moeda(resumo.totalPendente)} | No fechamento: ${moeda(resumo.totalNoFechamento)}`,
-    `Reserva: ${moeda(resumo.saldoReserva)} | ${resumo.sobraOuFalta >= 0 ? 'Sobra' : 'Falta'}: ${moeda(Math.abs(resumo.sobraOuFalta))}`,
-    '',
-    'Por pessoa:',
-    linhasPorPessoa,
-  ].join('\n');
 }
 
 // PDF do relatório por semana: um quadro com as semanas e, depois, os lançamentos de cada categoria.
@@ -177,7 +159,7 @@ export function gerarPdfRelatorioSemanal(relatorio, resumido = false) {
     autoTable(doc, {
       startY: y,
       head: [['Categoria', 'Lancamentos', 'Total']],
-      body: categoriasDetalhe.map((c) => [c.nome, String(c.quantidade), moeda(c.total)]),
+      body: categoriasDetalhe.map((c) => [categoriaTela(c.nome), String(c.quantidade), moeda(c.total)]),
       theme: 'striped',
       headStyles: { fillColor: VERDE },
       margin: { left: MARGEM, right: MARGEM },
@@ -195,7 +177,7 @@ export function gerarPdfRelatorioSemanal(relatorio, resumido = false) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(...VERDE);
-    doc.text(`${categoria.nome} - ${categoria.quantidade} lancamento(s) - ${moeda(categoria.total)}`, MARGEM, y);
+    doc.text(`${categoriaTela(categoria.nome)} - ${categoria.quantidade} lancamento(s) - ${moeda(categoria.total)}`, MARGEM, y);
     doc.setTextColor(0, 0, 0);
 
     autoTable(doc, {
@@ -233,7 +215,7 @@ export function gerarPdfRelatorioSemanal(relatorio, resumido = false) {
       autoTable(doc, {
         startY: y + 2,
         head: [['Data', 'Estabelecimento', 'Portador', 'Parcela', 'Categoria', 'Valor']],
-        body: parcelasAnteriores.lancamentos.map((l) => [l.dataCompra, l.estabelecimento, l.portador, l.parcela, l.categoria, moeda(l.valor)]),
+        body: parcelasAnteriores.lancamentos.map((l) => [l.dataCompra, l.estabelecimento, l.portador, l.parcela, categoriaTela(l.categoria), moeda(l.valor)]),
         theme: 'striped',
         headStyles: { fillColor: VERDE },
         margin: { left: MARGEM, right: MARGEM },
@@ -253,25 +235,6 @@ export function gerarPdfRelatorioSemanal(relatorio, resumido = false) {
 
   const nomeArquivo = `semanas-${cabecalho.competencia}-${cabecalho.finalCartao}.pdf`;
   return { doc, nomeArquivo };
-}
-
-// Texto curto do relatório por semana, para o WhatsApp.
-export function montarTextoSemanal(relatorio) {
-  const { cabecalho, totalGeral, semanas, categoriasDetalhe, parcelasAnteriores } = relatorio;
-  const linhasSemanas = semanas.map((semana) => `- ${semana.rotulo} (${semana.periodo}): ${moeda(semana.total)}`).join('\n');
-  const linhasCategorias = categoriasDetalhe.map((c) => `- ${c.nome}: ${moeda(c.total)}`).join('\n');
-
-  return [
-    `*${cabecalho.titulo} - ${cabecalho.nomeCartao} ${cabecalho.finalCartao}*`,
-    `Gasto por semana (total ${moeda(totalGeral)}):`,
-    linhasSemanas,
-    '',
-    'Por categoria:',
-    linhasCategorias,
-    ...(parcelasAnteriores?.quantidade > 0
-      ? ['', `Parcelas de faturas anteriores: ${moeda(parcelasAnteriores.total)} (${parcelasAnteriores.quantidade})`]
-      : []),
-  ].join('\n');
 }
 
 // PDF das pendências: o total que falta pagar, o vencimento e a lista item a item (uma conta só).
@@ -345,50 +308,6 @@ export function gerarPdfRelatorioPendencias(relatorio) {
 
   const nomeArquivo = `pendencias-${cabecalho.competencia}-${cabecalho.finalCartao}.pdf`;
   return { doc, nomeArquivo };
-}
-
-// Uma pessoa do rateio, em uma frase: só mostra o que faz sentido (sem "falta R$ 0,00").
-export function descreverParteRateio(parte) {
-  if (parte.absorvido) return 'absorvido (quem adiantou assume)';
-  if (parte.falta <= 0) return `pagou ${moeda(parte.pago)} (quitado)`;
-  if (parte.pago <= 0) return `falta ${moeda(parte.falta)}`;
-  return `pagou ${moeda(parte.pago)}, falta ${moeda(parte.falta)}`;
-}
-
-// Texto curto das pendências para o WhatsApp: o total, o vencimento e o que falta pagar.
-export function montarTextoPendencias(relatorio) {
-  const { cabecalho, totalPendente, quantidadePendente, aReceber, porPessoa, lancamentos } = relatorio;
-  const titulo = `*Pendências - ${cabecalho.titulo} - ${cabecalho.nomeCartao} ${cabecalho.finalCartao}*`;
-
-  if (lancamentos.length === 0) {
-    return [titulo, 'Nada pendente nesta fatura.'].join('\n');
-  }
-
-  // Cada compra: se for rachada, mostra o total da linha e o que ainda falta; senão, só o valor
-  const linhasItens = lancamentos.flatMap((l) => {
-    const parcela = l.parcela && l.parcela !== '-' ? ` (${l.parcela})` : '';
-    const linhaCompra = l.recebido > 0
-      ? `${l.dataCompra} - ${l.estabelecimento}${parcela} - total ${moeda(l.valor)}, falta ${moeda(l.valorLiquido)}`
-      : `${l.dataCompra} - ${l.estabelecimento}${parcela} - ${moeda(l.valor)}`;
-    if (!l.rateio) return [linhaCompra];
-
-    const linhasPartes = l.rateio.map((p) => `   ${p.nome}: ${descreverParteRateio(p)}`);
-    return [linhaCompra, ...linhasPartes];
-  }).join('\n');
-
-  return [
-    titulo,
-    `Vence ${cabecalho.dataVencimento}`,
-    `Total pendente: *${moeda(totalPendente)}* (${quantidadePendente} lançamento(s))`,
-    ...(relatorio.recebidoRateio > 0 ? [`Já recebido da divisão: ${moeda(relatorio.recebidoRateio)}`] : []),
-    ...(aReceber > 0 ? [`Falta receber da divisão: *${moeda(aReceber)}*`] : []),
-    '',
-    'Resumo por usuário:',
-    porPessoa.map((p) => `- ${p.nome}: ${moeda(p.total)}`).join('\n'),
-    '',
-    'O que falta pagar:',
-    linhasItens,
-  ].join('\n');
 }
 
 // Abre a folha de compartilhar com o PDF (WhatsApp incluso). Sem suporte, baixa o arquivo.

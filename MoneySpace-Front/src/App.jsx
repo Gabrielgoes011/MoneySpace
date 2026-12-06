@@ -4,6 +4,7 @@
 // Estrutura mínima: contextos globais + rotas (login público e a tela de
 // boas-vindas protegida). Base para crescer o app a partir daqui.
 
+import { lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toast } from '@heroui/react';
 
@@ -12,19 +13,23 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { PrivacidadeProvider } from './context/PrivacidadeContext';
 
-// Páginas
+// Login e layout entram no carregamento inicial
 import Login from './pages/Login/Login';
-import Conta from './pages/Conta/Conta';
 import AppLayout from './components/Layout/AppLayout';
-import Faturas from './pages/Faturas/Faturas';
-import Relatorios from './pages/Relatorios/Relatorios';
-import EmBreve from './pages/EmBreve/EmBreve';
-import Usuarios from './pages/Usuarios/Usuarios';
-import Cartoes from './pages/Cartoes/Cartoes';
-import Familias from './pages/Familias/Familias';
-import Cadastros from './pages/Cadastros/Cadastros';
-import Categorias from './pages/Categorias/Categorias';
-import Dashboard from './pages/Dashboard/Dashboard';
+
+// Demais telas: cada uma vira um arquivo à parte, baixado só quando a rota é aberta
+// (o Suspense que mostra o "carregando" fica no AppLayout, em volta do Outlet)
+const Conta = lazy(() => import('./pages/Conta/Conta'));
+const Faturas = lazy(() => import('./pages/Faturas/Faturas'));
+const Relatorios = lazy(() => import('./pages/Relatorios/Relatorios'));
+const EmBreve = lazy(() => import('./pages/EmBreve/EmBreve'));
+const Usuarios = lazy(() => import('./pages/Usuarios/Usuarios'));
+const Cartoes = lazy(() => import('./pages/Cartoes/Cartoes'));
+const Familias = lazy(() => import('./pages/Familias/Familias'));
+const Cadastros = lazy(() => import('./pages/Cadastros/Cadastros'));
+const Categorias = lazy(() => import('./pages/Categorias/Categorias'));
+const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
+
 function App() {
   return (
     <AuthProvider>

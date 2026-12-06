@@ -36,7 +36,7 @@ App financeiro familiar multi-tenant (1 `familia` = 1 tenant, RLS do PostgreSQL 
 ## CONVENÇÕES
 ### Banco
 - snake_case; PK `id` UUID; FK `id_*`; dinheiro `NUMERIC(14,2)` (o `pg` devolve STRING -> `Number()`).
-- `db/script.sql` é a fonte da verdade do schema. Sem pasta de migrations: quando precisar, começam em `001`.
+- `db/script.sql` é a fonte da verdade do schema. Alterações ficam em `db/migrations/` (001 a 008, a próxima é 009) e são aplicadas à mão pelo Gabriel.
 - CHECKLIST DE RLS (obrigatório em TODA mudança no banco: tabela, coluna, query nova ou função):
   1. Tabela nova com dado de família: `id_familia UUID NOT NULL REFERENCES familia(id)`, `ENABLE` + `FORCE ROW LEVEL SECURITY`,
      policy `FOR ALL USING (id_familia = current_setting('app.current_familia_id', true)::uuid)` e índice em `id_familia`.
@@ -228,7 +228,7 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
 - RELATÓRIOS (2026-11-10): aba `/relatorios` (menu). Escolhe cartão e fatura, "Gerar relatório" mostra o resumo,
   e os botões: "Compartilhar (WhatsApp)" (folha de compartilhar do aparelho; sem suporte, baixa o PDF), "Baixar PDF"
   e "Copiar resumo" (texto para colar no grupo). PDF gerado NO APARELHO com jsPDF + jspdf-autotable
-  (`src/utils/relatorioFatura.js`), sem servidor. Dados: `GET /relatorios/fatura` (cabeçalho, resumo por status,
+  (`src/utils/relatorioFatura.js`, carregado sob demanda), sem servidor. Texto do WhatsApp em `src/utils/relatorioTexto.js`. Dados: `GET /relatorios/fatura` (cabeçalho, resumo por status,
   por pessoa, por categoria e todos os lançamentos). Testado com PGlite (20 cenários). PDF NÃO visto
   visualmente (sem renderizador no ambiente de teste); só texto e paginação conferidos.
   Aba "Por semana" (`GET /relatorios/semanal?faturaId=`): semanas segunda a domingo com o total e o total por
@@ -249,8 +249,18 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
   (o que os outros ainda devem). O TEXTO COPIADO/WhatsApp mostra, por compra, o total da linha e, para cada pessoa, "pagou X, falta Y"
   (ou "absorvido"), e no topo "Total pendente" + "Falta receber do rateio". PDF e tela ainda não mostram as partes no texto do PDF.
   Testado com PGlite (testa_relatorio: 5 cenários de pendências, TUDO OK). PDF e tela NÃO vistos visualmente.
-- DÍVIDA TÉCNICA: controllers usam `Promise.all` no mesmo `req.db` (client da transação). O `pg` enfileira, mas avisa
-  que isso será removido no pg@9. Trocar por `await` em sequência quando atualizar o `pg`.
+- LIMPEZA (2026-11-25): os controllers de usuários, categorias, cartões e dashboard não usam mais `Promise.all` no mesmo `req.db`
+  (agora `await` em sequência, pronto para o pg@9). O `login.controller.js` lê o body num objeto `dados`. READMEs do back e do front
+  reescritos. Regra: query nova em controller = `await` em sequência no `req.db`, nunca `Promise.all`.
+- CATEGORIAS EM MINÚSCULO (2026-11-25): o Neon JÁ está todo em minúsculo e sem repetidos (conferido pelo Gabriel), então não houve migration
+  (a 009 foi escrita e apagada por desnecessária). O seed do `script.sql` foi passado para minúsculo, mas as categorias reais do Neon
+  são outras. O front exibe em Proper Case: telas com `properCase`, relatórios/PDF/texto com `categoriaTela` (preserva "Sem categoria").
+- PESO DO FRONT (2026-11-25): o JS da abertura caiu de 1.313 kB (402 kB gz) para 370 kB (116 kB gz). Telas em `React.lazy` no `App.jsx`
+  (Login e `AppLayout` ficam no pacote inicial, o `Suspense` está dentro do `AppLayout`, em volta do `Outlet`). O `jsPDF` (437 kB) vive em
+  `utils/relatorioFatura.js`, importado com `await import()` só em Relatórios (e adiantado ao clicar em "Gerar", para o compartilhar do
+  celular responder na hora). Texto do WhatsApp foi para `utils/relatorioTexto.js` (sem `jsPDF`). REGRA: tela nova = `lazy` no `App.jsx`;
+  nunca importar `jspdf` nem `relatorioFatura.js` de forma estática. Conferido: build OK e textos idênticos aos de antes.
+  NÃO testado no navegador (PDF, compartilhar no celular e a troca de telas com o "carregando").
 - FATURAS (2026-11-10): SEM MOCK, lê e grava no banco. Cabeçalho (`fatura_corpo`) tem `id_cartao`, `competencia`
   (AAAA-MM), `data_fechamento`, `data_vencimento`; 1 fatura por cartão e competência (índice único). Sem fatura no mês,
   o cabeçalho mostra "Criar fatura" (confirmação; fechamento/vencimento saem dos dias do cartão: fecha no mês da
@@ -360,7 +370,6 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
 
 ## DÍVIDAS
 - Módulo de usuários ainda NÃO testado ponta a ponta contra o banco (só carga dos módulos + validação de CPF).
-- `README.md`, `MoneySpace-Back/Readme.md`, `MoneySpace-Front/README.md`, `DEPLOY_DISCLOUD.md` não revisados.
 - JWT sem `role`/`is_master`; autorização por papel só no módulo de usuários (consulta ao banco).
 - Edição de família (`PUT /familias/:id`) e listagem de famílias não checam papel. (Obsoleto desde 2026-11-14: `PUT` removido e
   `GET /familias` exige master. Mantido só para lembrar de revisar.)
@@ -371,8 +380,6 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
   migration os cria). Decidir: apagar do script ou criar a migration 007.
 - Neon SQL Editor/DBeaver dividem o texto em cada `;`, inclusive em comentário: NUNCA usar `;` dentro de comentário SQL.
 - Ícones do PWA são provisórios.
-- Categorias: seed do `script.sql` está com maiúsculas/acentos ("Alimentação & Mercado") e a unique é por `(tipo, valor)`,
-  então "outros" e "Outros" coexistem. Falta normalizar o seed/banco para minúsculo (e o `fatura_transacao.categoria`, que guarda o texto).
 - Categorias sem editar/excluir: renomear/apagar deixaria `fatura_transacao.categoria` (texto) órfão. Decidir antes de implementar.
 - `fatura_corpo` ainda tem `UNIQUE (id_familia, titulo)`: com 2 cartões, o título "Out/2026" de um cartão bloqueia o do outro.
   Trocar para `UNIQUE (id_cartao, titulo)` quando o módulo de fatura for construído.

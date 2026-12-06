@@ -126,21 +126,25 @@ function mensagemDeErro(error, fallback) {
 
 async function loginController(req, res) {
   try {
-    const { email, senha } = req.body;
+    //recebe os dados do body
+    const dados = {
+      email: req.body.email,
+      senha: req.body.senha
+    };
 
-    if (!email || !senha) {
+    if (!dados.email || !dados.senha) {
       return httpResponse.validationError(res, 'E-mail e senha são obrigatórios.');
     }
 
     // Busca o usuário (já traz senha e campos de 2FA). Mensagem genérica
     // contra enumeração de e-mails.
-    const usuario = await findUserByEmail(email);
+    const usuario = await findUserByEmail(dados.email);
     if (!usuario) {
       return httpResponse.error(res, 'E-mail ou senha inválidos.', 401);
     }
 
     // Confere a senha com bcrypt.
-    const senhaValida = await bcrypt.compare(senha, usuario.senha);
+    const senhaValida = await bcrypt.compare(dados.senha, usuario.senha);
     if (!senhaValida) {
       return httpResponse.error(res, 'E-mail ou senha inválidos.', 401);
     }
@@ -173,18 +177,23 @@ async function loginController(req, res) {
 
 async function login2faController(req, res) {
   try {
-    const { email, senha, codigo } = req.body;
+    //recebe os dados do body
+    const dados = {
+      email: req.body.email,
+      senha: req.body.senha,
+      codigo: req.body.codigo
+    };
 
-    if (!email || !senha || !codigo) {
+    if (!dados.email || !dados.senha || !dados.codigo) {
       return httpResponse.validationError(res, 'E-mail, senha e código 2FA são obrigatórios.');
     }
 
-    const usuario = await findUserByEmail(email);
+    const usuario = await findUserByEmail(dados.email);
     if (!usuario) {
       return httpResponse.error(res, 'E-mail ou senha inválidos.', 401);
     }
 
-    const senhaValida = await bcrypt.compare(senha, usuario.senha);
+    const senhaValida = await bcrypt.compare(dados.senha, usuario.senha);
     if (!senhaValida) {
       return httpResponse.error(res, 'E-mail ou senha inválidos.', 401);
     }
@@ -196,7 +205,7 @@ async function login2faController(req, res) {
 
     // Descriptografa o segredo e valida o código TOTP informado.
     const secret = decryptText(usuario.mfa_secreto);
-    const valido = speakeasy.totp.verify({ secret, encoding: 'base32', token: codigo, window: 1 });
+    const valido = speakeasy.totp.verify({ secret, encoding: 'base32', token: dados.codigo, window: 1 });
     if (!valido) {
       return httpResponse.error(res, 'Código 2FA inválido.', 401);
     }
@@ -236,7 +245,10 @@ async function meController(req, res) {
 async function refreshController(req, res) {
   try {
     // Prioriza o cookie; aceita o body como fallback para clientes sem cookie.
-    const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
+    const dados = {
+      refreshToken: req.body.refreshToken
+    };
+    const refreshToken = req.cookies?.refreshToken || dados.refreshToken;
     if (!refreshToken) {
       return httpResponse.error(res, 'Refresh token ausente.', 401);
     }
@@ -324,9 +336,12 @@ async function iniciar2faController(req, res) {
 async function confirmar2faController(req, res) {
   try {
     const usuarioId = req.user.id;
-    const { codigo } = req.body;
+    //recebe os dados do body
+    const dados = {
+      codigo: req.body.codigo
+    };
 
-    if (!codigo) {
+    if (!dados.codigo) {
       return httpResponse.validationError(res, 'O código 2FA é obrigatório.');
     }
 
@@ -340,7 +355,7 @@ async function confirmar2faController(req, res) {
       return httpResponse.validationError(res, 'Segredo de 2FA não encontrado. Inicie a ativação antes de confirmar.');
     }
 
-    const valido = speakeasy.totp.verify({ secret, encoding: 'base32', token: codigo, window: 1 });
+    const valido = speakeasy.totp.verify({ secret, encoding: 'base32', token: dados.codigo, window: 1 });
     if (!valido) {
       return httpResponse.validationError(res, 'Código inválido. Verifique o app do autenticador.');
     }
@@ -358,9 +373,12 @@ async function confirmar2faController(req, res) {
 async function desativar2faController(req, res) {
   try {
     const usuarioId = req.user.id;
-    const { codigo } = req.body;
+    //recebe os dados do body
+    const dados = {
+      codigo: req.body.codigo
+    };
 
-    if (!codigo) {
+    if (!dados.codigo) {
       return httpResponse.validationError(res, 'Informe o código do autenticador para desativar o 2FA.');
     }
 
@@ -375,7 +393,7 @@ async function desativar2faController(req, res) {
       return httpResponse.validationError(res, 'O 2FA não está ativado.');
     }
 
-    const valido = speakeasy.totp.verify({ secret, encoding: 'base32', token: codigo, window: 1 });
+    const valido = speakeasy.totp.verify({ secret, encoding: 'base32', token: dados.codigo, window: 1 });
     if (!valido) {
       return httpResponse.validationError(res, 'Código inválido. Verifique o app do autenticador.');
     }
@@ -393,9 +411,12 @@ async function desativar2faController(req, res) {
 async function validarCodigo2faController(req, res) {
   try {
     const usuarioId = req.user.id;
-    const { codigo } = req.body;
+    //recebe os dados do body
+    const dados = {
+      codigo: req.body.codigo
+    };
 
-    if (!codigo) {
+    if (!dados.codigo) {
       return httpResponse.validationError(res, 'O código 2FA é obrigatório.');
     }
 
@@ -409,7 +430,7 @@ async function validarCodigo2faController(req, res) {
       return httpResponse.validationError(res, 'Segredo de 2FA inválido.');
     }
 
-    const valido = speakeasy.totp.verify({ secret, encoding: 'base32', token: codigo, window: 1 });
+    const valido = speakeasy.totp.verify({ secret, encoding: 'base32', token: dados.codigo, window: 1 });
     if (!valido) {
       return httpResponse.validationError(res, 'Código inválido. Verifique o app do autenticador.');
     }

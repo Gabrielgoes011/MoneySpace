@@ -1,0 +1,1 @@
+import{_ as e,t}from"./card-DG3-aCPY.js";var n=e();function r({titulo:e}){return(0,n.jsx)(t,{children:(0,n.jsxs)(t.Header,{children:[(0,n.jsx)(t.Title,{children:e}),(0,n.jsx)(t.Description,{children:`Esta tela ainda não foi construída.`})]})})}export{r as default};

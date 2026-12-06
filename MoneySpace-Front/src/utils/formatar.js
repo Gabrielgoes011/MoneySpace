@@ -69,3 +69,6 @@ export const properCase = (texto) =>
   String(texto ?? '')
     .toLowerCase()
     .replace(/(^|\s)(\S)/g, (_, espaco, letra) => espaco + letra.toUpperCase());
+
+// Categoria nos relatórios: o back manda 'Sem categoria' já pronto, o resto vem em minúsculo do banco.
+export const categoriaTela = (nome) => (nome === 'Sem categoria' ? nome : properCase(nome));

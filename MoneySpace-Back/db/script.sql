@@ -120,18 +120,18 @@ INSERT INTO utilitario (tipo, valor, ordem) VALUES
     ('status', 'nao aplicavel', 4)
 ON CONFLICT (tipo, valor) DO NOTHING;
 
--- Seed das categorias (tipo='categoria'). O `valor` já é o rótulo exibido no
--- dropdown do front (sem de-para). ON CONFLICT: não duplica em reruns.
+-- Seed das categorias (tipo='categoria'). Valores SEMPRE em minúsculo no banco
+-- (o front exibe em Proper Case com properCase). ON CONFLICT: não duplica em reruns.
 INSERT INTO utilitario (tipo, valor, ordem) VALUES
-    ('categoria', 'Alimentação & Mercado',     1),
-    ('categoria', 'Farmácia & Saúde',          2),
-    ('categoria', 'Transporte & Combustível',  3),
-    ('categoria', 'Compras & Vestuário',       4),
-    ('categoria', 'Lazer & Restaurantes',      5),
-    ('categoria', 'Educação & Cursos',         6),
-    ('categoria', 'Serviços & Assinaturas',    7),
-    ('categoria', 'Pet & Veterinário',         8),
-    ('categoria', 'Outros',                    9)
+    ('categoria', 'alimentação & mercado', 1),
+    ('categoria', 'farmácia & saúde', 2),
+    ('categoria', 'transporte & combustível', 3),
+    ('categoria', 'compras & vestuário', 4),
+    ('categoria', 'lazer & restaurantes', 5),
+    ('categoria', 'educação & cursos', 6),
+    ('categoria', 'serviços & assinaturas', 7),
+    ('categoria', 'pet & veterinário', 8),
+    ('categoria', 'outros', 9)
 ON CONFLICT (tipo, valor) DO NOTHING;
 
 -- ----------------------------------------------------------------------------

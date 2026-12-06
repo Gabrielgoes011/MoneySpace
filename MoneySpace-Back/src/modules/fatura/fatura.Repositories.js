@@ -40,8 +40,8 @@ async function buscarFaturaPorCartaoCompetenciaRepository(db, idCartao, competen
             TO_CHAR(a.data_vencimento, 'YYYY-MM-DD') AS data_vencimento
         FROM fatura_corpo a
         WHERE a.id_cartao = $1
-        AND a.competencia = $2
-        AND a.id_familia = current_setting('app.current_familia_id', true)::uuid
+            AND a.competencia = $2
+            AND a.id_familia = current_setting('app.current_familia_id', true)::uuid
         LIMIT 1`, [idCartao, competencia]
     );
 
@@ -73,7 +73,7 @@ async function buscarFaturaPorIdRepository(db, idFatura) {
     return resultado.rows[0];
 }
 
-//lista os lançamentos da fatura (mais antigos primeiro)
+//lista os lançamentos da fatura (último lançado primeiro)
 async function listarLancamentosFaturaRepository(db, idFatura) {
 
     //executa a consulta SQL dos lançamentos da fatura
@@ -98,7 +98,7 @@ async function listarLancamentosFaturaRepository(db, idFatura) {
         FROM fatura_transacao a
         WHERE a.id_fatura = $1
         AND a.id_familia = current_setting('app.current_familia_id', true)::uuid
-        ORDER BY a.dt_compra ASC, a.estabelecimento ASC`, [idFatura]
+        ORDER BY a.dt_cadastro DESC`, [idFatura]
     );
 
     //retorna a lista de lançamentos

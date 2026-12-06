@@ -13,7 +13,8 @@ import Seletor from '../../../components/Seletor';
 
 const OPCOES_POR_PAGINA = [10, 25, 50, 100, 200].map((n) => ({ id: String(n), nome: `${n} por página` }));
 const SEM_CATEGORIA = 'nenhum';
-const ORDEM_PADRAO = { column: 'data', direction: 'ascending' };
+// 'lancamento' = a ordem que o back manda (último lançado primeiro, por dt_cadastro). É o padrão da lista.
+const ORDEM_PADRAO = { column: 'lancamento', direction: 'ascending' };
 
 // Colunas que filtram e ordenam. `numerica` muda o texto do menu (menor/maior em vez de A-Z).
 const COLUNAS = [
@@ -116,6 +117,8 @@ function MenuColuna({ coluna, ordem, filtroAtual, onOrdenar, onFiltrar }) {
 
 // Ordenação no celular (no desktop é o menu do título da coluna).
 const OPCOES_ORDEM = [
+  { id: 'lancamento:ascending', nome: 'Último lançado' },
+  { id: 'lancamento:descending', nome: 'Primeiro lançado' },
   { id: 'data:ascending', nome: 'Data (mais antiga)' },
   { id: 'data:descending', nome: 'Data (mais recente)' },
   { id: 'valor:descending', nome: 'Maior valor' },
@@ -332,7 +335,11 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
     return normalizar(textoColuna).includes(normalizar(parte.valor));
   }));
 
-  const lerValor = VALOR_ORDENACAO[ordem.column] ?? VALOR_ORDENACAO.data;
+  // 'lancamento' usa a posição que o back mandou (0 = último lançado); as outras colunas leem o próprio valor.
+  const posicaoNoBack = new Map(transacoes.map((tr, indice) => [tr.id, indice]));
+  const lerValor = ordem.column === 'lancamento'
+    ? (tr) => posicaoNoBack.get(tr.id)
+    : (VALOR_ORDENACAO[ordem.column] ?? VALOR_ORDENACAO.data);
   const sentido = ordem.direction === 'descending' ? -1 : 1;
   const ordenadas = [...filtradas].sort((a, b) => {
     const valorA = lerValor(a);

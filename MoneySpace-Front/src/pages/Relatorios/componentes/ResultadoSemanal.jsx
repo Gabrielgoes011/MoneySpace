@@ -3,7 +3,7 @@
 // Parcelas de faturas passadas (2 de N em diante) ficam num bloco próprio, fora das semanas.
 import { Card, Button, Tabs } from '@heroui/react';
 import { FiShare2, FiDownload, FiCopy } from 'react-icons/fi';
-import { moedaTela as moeda } from '../../../utils/formatar';
+import { moedaTela as moeda, categoriaTela } from '../../../utils/formatar';
 
 export default function ResultadoSemanal({ relatorio, formato, onFormato, onCompartilhar, onBaixar, onCopiar }) {
   const resumido = formato === 'resumido';
@@ -56,7 +56,7 @@ export default function ResultadoSemanal({ relatorio, formato, onFormato, onComp
                 <div className="space-y-1 border-t border-separator pt-2">
                   {semana.categorias.map((categoria) => (
                     <div key={categoria.nome} className="flex justify-between gap-2 text-sm">
-                      <span className="truncate">{categoria.nome}</span>
+                      <span className="truncate">{categoriaTela(categoria.nome)}</span>
                       <span className="tabular-nums text-muted">{moeda(categoria.total)}</span>
                     </div>
                   ))}
@@ -85,7 +85,7 @@ export default function ResultadoSemanal({ relatorio, formato, onFormato, onComp
           {relatorio.categoriasDetalhe.map((categoria) => (
             <details key={categoria.nome} className="group rounded-xl border border-separator bg-background">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4">
-                <span className="font-semibold">{categoria.nome}</span>
+                <span className="font-semibold">{categoriaTela(categoria.nome)}</span>
                 <span className="text-sm text-muted">
                   {categoria.quantidade} · <span className="font-semibold tabular-nums text-foreground">{moeda(categoria.total)}</span>
                 </span>

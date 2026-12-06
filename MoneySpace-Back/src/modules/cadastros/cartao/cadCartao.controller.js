@@ -37,10 +37,9 @@ const REGEX_FINAL_CARTAO = /^\d{4}$/;
 async function listarCartoes(req, res) {
   try {
     //1º passo: busca os cartões da família e o papel de quem chamou
-    const [cartoes, papelSolicitante] = await Promise.all([
-      listarCartoesRepository(req.db),
-      buscarPapelRepository(req.db, req.user.id)
-    ]);
+    //em sequência: as duas consultas usam o mesmo client da transação (req.db)
+    const cartoes = await listarCartoesRepository(req.db);
+    const papelSolicitante = await buscarPapelRepository(req.db, req.user.id);
 
     //2º passo: diz se quem chamou pode cadastrar (Admin da família ou dono do app)
     const podeCadastrar = papelSolicitante?.role === 'Admin' || papelSolicitante?.is_master === true;

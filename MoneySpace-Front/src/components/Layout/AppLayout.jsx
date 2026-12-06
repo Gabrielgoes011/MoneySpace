@@ -1,7 +1,7 @@
 // Casca do app: barra superior + lateral recolhível (PC) ou barra inferior (celular).
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Button, Chip } from '@heroui/react';
+import { Button, Chip, Spinner } from '@heroui/react';
 import { FiSun, FiMoon, FiLayers, FiUsers, FiChevronDown, FiEye, FiEyeOff } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -132,7 +132,7 @@ export default function AppLayout() {
           </aside>
         )}
 
-        <main className={`mx-auto w-full max-w-7xl ${isMobile ? 'min-w-0 overflow-y-auto overscroll-contain p-4' : 'p-8'}`}><Outlet /></main>
+        <main className={`mx-auto w-full max-w-7xl ${isMobile ? 'min-w-0 overflow-y-auto overscroll-contain p-4' : 'p-8'}`}><Suspense fallback={<div className="flex justify-center p-16"><Spinner /></div>}><Outlet /></Suspense></main>
       </div>
 
       {/* ── Barra inferior (celular) ─────────────────────────── */}

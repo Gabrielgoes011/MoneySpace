@@ -25,13 +25,9 @@ import {
 async function listarCategorias(req, res) {
   try {
     //1º passo: busca as categorias e o papel de quem chamou
-    const [
-      categorias,
-      papelSolicitante
-    ] = await Promise.all([
-      listarCategoriasRepository(req.db, 'categoria'),
-      buscarPapelRepository(req.db, req.user.id)
-    ]);
+    //em sequência: as duas consultas usam o mesmo client da transação (req.db)
+    const categorias = await listarCategoriasRepository(req.db, 'categoria');
+    const papelSolicitante = await buscarPapelRepository(req.db, req.user.id);
 
     //2º passo: só o dono do app pode editar categorias
     const podeEditar = papelSolicitante?.is_master === true;
