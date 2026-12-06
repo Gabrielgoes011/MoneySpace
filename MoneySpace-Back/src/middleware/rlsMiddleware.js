@@ -62,14 +62,24 @@ export async function rlsMiddleware(req, res, next) {
       throw new Error('id inválido para o contexto de RLS');
     }
 
+    // Medição (aparece no DevTools > Network > Timing > "Server Timing"): quanto custa pegar a conexão
+    // (alto = abriu conexão nova com o banco) e preparar o contexto (cada ida ao banco paga a latência da rede).
+    const inicioConexao = performance.now();
     client = await pool.connect();
     req.db = client;
+    const msConexao = performance.now() - inicioConexao;
 
     // Inicia uma transação para garantir que o contexto de RLS seja aplicado apenas durante a execução do request.
+    const inicioContexto = performance.now();
     await client.query('BEGIN');
 
-    await client.query(`SELECT set_config('app.current_familia_id', $1, true)`, [familiaId]);
-    await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [usuarioId]);
+    // As duas variáveis de contexto vão numa consulta só: uma ida ao banco a menos em TODA requisição.
+    await client.query(
+      `SELECT set_config('app.current_familia_id', $1, true), set_config('app.current_user_id', $2, true)`,
+      [familiaId, usuarioId]
+    );
+    const msContexto = performance.now() - inicioContexto;
+    res.set('Server-Timing', `conexao;dur=${msConexao.toFixed(0)}, contexto;dur=${msContexto.toFixed(0)}`);
 
     // Família ativa: só o dono do app pode operar dentro de outra família.
     let familiaDoContexto = familiaId;

@@ -72,7 +72,7 @@ Todas respondem `{ success, message, data }` e ficam sob `/api`. Escrita é semp
 | Famílias (dono do app) | `GET /familias/acesso` · `GET /familias` · `POST /familias/cadastrar` |
 | Usuários | `GET /usuarios` · `POST /usuarios` · `POST /usuarios/editar/:id` · `GET` e `POST /usuarios/minha-conta` · `POST /usuarios/trocar-senha` |
 | Categorias | `GET /categorias` · `POST /categorias` |
-| Cartões | `GET /cartoes` · `POST /cartoes/cadastrar` · `POST /cartoes/deletar/:id` |
+| Cartões | `GET /cartoes` · `GET /cartoes/resumo` (só id, nome, final e principal, para seletores) · `POST /cartoes/cadastrar` · `POST /cartoes/deletar/:id` |
 | Dashboard | `GET /dashboard` |
 | Faturas | `GET /faturas` · `GET /faturas/listar` · `POST /faturas/cadastrar` · `/saldo/:id` · `/fechar/:id` · `/abrir/:id` · `/lancamentos/{cadastrar,editar/:id,deletar/:id,status/:id}` |
 | Rateio | `GET /rateio` · `POST /rateio/partes/{cadastrar,editar/:id,deletar/:id,pagar/:id,absorver/:id}` · `POST /rateio/pagamentos/deletar/:id` |

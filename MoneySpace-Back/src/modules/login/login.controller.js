@@ -108,16 +108,13 @@ function limparCookiesAuth(res) {
   res.clearCookie('refreshToken', { ...baseCookieOptions(), path: '/auth/refresh' });
 }
 
-// Decide a mensagem de erro que vai para o cliente (e, portanto, para o toast):
-//   - Erro do PostgreSQL (tem `code`): passa pelo pgErrorHandler, que não expõe
-//     detalhes internos da estrutura do banco.
-//   - Erro de regra de negócio (sem `code`): usa a própria mensagem
-//     (ex.: "E-mail ou senha inválidos.", "Código 2FA inválido.").
+// Decide a mensagem de erro que vai para o cliente (e, portanto, para o toast).
+// As regras de negócio ("E-mail ou senha inválidos.", "Código 2FA inválido.") já respondem direto
+// com httpResponse, então aqui só chegam erros inesperados. Esses NUNCA mostram `error.message`
+// (pode trazer host do banco, trecho de código ou detalhe de cifra): vai o texto padrão da função.
+// Erro do PostgreSQL passa pelo pgErrorHandler, que traduz sem expor a estrutura do banco.
 function mensagemDeErro(error, fallback) {
-  if (error?.code) {
-    return pgErrorHandler(error, fallback);
-  }
-  return error?.message || fallback;
+  return pgErrorHandler(error, fallback);
 }
 
 //#endregion

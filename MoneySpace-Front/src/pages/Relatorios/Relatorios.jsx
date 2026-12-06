@@ -6,7 +6,7 @@ import { Button, Card, Chip, Spinner, Tabs, toast } from '@heroui/react';
 import { FiShare2, FiDownload, FiCopy, FiFileText } from 'react-icons/fi';
 import Seletor from '../../components/Seletor';
 import ResultadoSemanal from './componentes/ResultadoSemanal';
-import { listarCartoes } from '../../services/cartaoService';
+import { listarCartoesResumo } from '../../services/cartaoService';
 import { listarFaturasCartao } from '../../services/faturaService';
 import {
   buscarRelatorioFatura,
@@ -66,7 +66,7 @@ export default function Relatorios() {
 
   // Cartões: começa pelo principal
   useEffect(() => {
-    listarCartoes()
+    listarCartoesResumo()
       .then((resposta) => {
         setCartoes(resposta.cartoes);
         const cartaoInicial = resposta.cartoes.find((cartao) => cartao.principal) ?? resposta.cartoes[0];

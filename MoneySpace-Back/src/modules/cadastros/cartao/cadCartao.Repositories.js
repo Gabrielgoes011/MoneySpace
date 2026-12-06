@@ -33,6 +33,28 @@ async function listarCartoesRepository(db) {
 }
 //#endregion
 
+//#region => Query para listar os cartões em versão resumida
+//só o que os seletores das telas precisam (sem limite, dias de fechamento/vencimento e dono)
+async function listarCartoesResumoRepository(db) {
+
+    //executa a consulta SQL só com as colunas dos seletores
+    const resultado = await db.query(`
+        SELECT
+            a.id,
+            a.nome,
+            a.final,
+            a.principal
+        FROM cartao a
+        WHERE a.id_familia = current_setting('app.current_familia_id', true)::uuid
+        AND a.arquivado = false
+        ORDER BY a.principal DESC, a.nome ASC`
+    );
+
+    //retorna a lista resumida
+    return resultado.rows;
+}
+//#endregion
+
 //#region => Query para desmarcar o cartão principal atual
 //usado antes de marcar outro cartão como principal (só pode existir 1 por família)
 async function desmarcarPrincipalRepository(db) {
@@ -151,6 +173,7 @@ async function excluirCartaoRepository(db, idCartao) {
 //#region => exportação das funções
 export {
     listarCartoesRepository,
+    listarCartoesResumoRepository,
     desmarcarPrincipalRepository,
     criarCartaoRepository,
     buscarCartaoPorIdRepository,

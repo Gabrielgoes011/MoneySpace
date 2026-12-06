@@ -76,6 +76,12 @@ app.use(cookieParser());
 
 // ── Rotas da API ────────────────────────────────────────────────────────────
 // Tudo sob /api para não conflitar com o front servido na raiz (/).
+// Dados financeiros: nenhuma resposta da API pode ficar guardada em cache (navegador, proxy ou CDN).
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
 app.use('/api/health', healthRoutes);
 app.use('/api', loginRoutes);
 app.use('/api', familiaRoutes);
@@ -101,9 +107,18 @@ app.use('/api', (req, res) => httpResponse.notFound(res, 'Rota não encontrada.'
 // do roteamento no cliente. Só ativa se o dist existir (em dev local sem
 // build, o front roda pelo Vite em :5173 e isto fica inerte).
 if (fs.existsSync(FRONT_DIST)) {
-  app.use(express.static(FRONT_DIST));
+  // Cache: os arquivos de /assets têm o hash no nome (index-AbC123.js), então nunca mudam com o mesmo nome:
+  // o navegador pode guardar por 1 ano sem perguntar nada ao servidor. O index.html, o sw.js e o manifest
+  // NÃO têm hash: "no-cache" faz o navegador conferir (304, resposta curtinha) e pegar a versão nova do deploy.
+  app.use(express.static(FRONT_DIST, {
+    setHeaders: (res, caminhoDoArquivo) => {
+      const ehAssetComHash = caminhoDoArquivo.replace(/\\/g, '/').includes('/assets/');
+      res.setHeader('Cache-Control', ehAssetComHash ? 'public, max-age=31536000, immutable' : 'no-cache');
+    },
+  }));
 
   app.get('*', (req, res) => {
+    res.set('Cache-Control', 'no-cache');
     res.sendFile(resolve(FRONT_DIST, 'index.html'));
   });
 } else {

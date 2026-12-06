@@ -148,7 +148,7 @@ MoneySpace-Back/
   src/modules/cadastros/familia/          cadFamilia.{controller,Repositories,routes}.js (IMPLEMENTADO, só dono do app: GET /familias/acesso, GET /familias, POST /familias/cadastrar)
   src/modules/cadastros/usuario/          cadUsuario.{controller,Repositories,routes}.js  (IMPLEMENTADO)
   src/modules/cadastros/categoria/        cadCategoria.{controller,Repositories,routes}.js (IMPLEMENTADO: GET/POST /categorias)
-  src/modules/cadastros/cartao/           cadCartao.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /cartoes, POST /cartoes/cadastrar, POST /cartoes/deletar/:id)
+  src/modules/cadastros/cartao/           cadCartao.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /cartoes, GET /cartoes/resumo, POST /cartoes/cadastrar, POST /cartoes/deletar/:id)
   src/modules/dashboard/                  dashboard.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /dashboard)
   src/modules/fatura/                     fatura.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /faturas, GET /faturas/listar, POST /faturas/cadastrar, /saldo/:id, /fechar/:id, /abrir/:id, /lancamentos/cadastrar, /lancamentos/editar/:id, /lancamentos/deletar/:id, /lancamentos/status/:id)
   src/modules/relatorios/                 relatorios.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /relatorios/fatura, /relatorios/semanal, /relatorios/pendencias ?faturaId=)
@@ -261,6 +261,25 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
 - CATEGORIAS EM MINÚSCULO (2026-11-25): o Neon JÁ está todo em minúsculo e sem repetidos (conferido pelo Gabriel), então não houve migration
   (a 009 foi escrita e apagada por desnecessária). O seed do `script.sql` foi passado para minúsculo, mas as categorias reais do Neon
   são outras. O front exibe em Proper Case: telas com `properCase`, relatórios/PDF/texto com `categoriaTela` (preserva "Sem categoria").
+- PERFORMANCE (2026-11-25): o tempo de tela é dominado por IDAS AO BANCO (latência Discloud <-> Neon), não por CPU. O que foi feito:
+  (1) `rlsMiddleware`: `set_config` das 2 variáveis numa consulta só (BEGIN + 1 = 2 idas antes do controller, eram 3);
+  (2) `Server-Timing: conexao;dur=X, contexto;dur=Y` em toda resposta autenticada (DevTools > Network > Timing). `conexao` alto = abriu conexão
+  nova com o Neon (o pool descarta conexão parada após 10 s, `idleTimeoutMillis` em `configDb.js`); `contexto` = custo de 2 idas ao banco
+  (aprox. 2x a latência de rede). Se `contexto` passar de ~150 ms, o banco está longe do servidor (conferir a região do Neon);
+  (3) `express.static`: `/assets/*` com `Cache-Control: public, max-age=31536000, immutable` (nome com hash), `index.html`/`sw.js`/manifest com `no-cache`;
+  (4) Faturas: trocar status/categoria atualiza a tela na hora e confirma em segundo plano (volta e avisa se o servidor recusar);
+  (5) animação `modal-sobe` encurtada (300 ms entrada, 200 ms saída).
+  AINDA ABERTO: tela de Faturas abre em 3 etapas em fila (cartões/usuários/categorias -> faturas do cartão -> fatura); `idleTimeoutMillis`
+  de 10 s força conexão nova na maioria dos cliques; compute do Neon free suspende após 5 min parado (1ª requisição lenta).
+  Não testado no navegador nem contra o Neon (só com conexão simulada).
+- DADOS SENSÍVEIS NA API (2026-11-25, auditoria): sem cookie TODAS as rotas de dados dão 401 (só `/api/health` é público). O que foi corrigido:
+  (1) `Cache-Control: no-store` em tudo sob `/api` (`app.js`), para dado financeiro não ficar em cache de navegador/proxy;
+  (2) `GET /cartoes/resumo` -> `{ cartoes: [{ id, nome, final, principal }] }`, usado nos seletores de Faturas e Relatórios. O
+  `GET /cartoes` completo (limite, dias de fechamento/vencimento, dono) fica SÓ para a tela de Cartões;
+  (3) `mensagemDeErro` do login não devolve mais `error.message` (podia vazar host do banco, trecho de código, detalhe de cifra): vai o texto padrão.
+  REGRA: tela que só monta seletor usa o endpoint resumido; não mandar campo que a tela não usa. O "olhinho" só esconde na TELA, o dado
+  continua na resposta da API (visível no DevTools de quem está logado). PENDENTE (decisão do Gabriel): `limite` do cartão e e-mail dos
+  membros (`GET /usuarios`, também usado nos seletores de Faturas) chegam para QUALQUER membro da família. Restringir por papel? Não testado contra o banco.
 - PESO DO FRONT (2026-11-25): o JS da abertura caiu de 1.313 kB (402 kB gz) para 370 kB (116 kB gz). Telas em `React.lazy` no `App.jsx`
   (Login e `AppLayout` ficam no pacote inicial, o `Suspense` está dentro do `AppLayout`, em volta do `Outlet`). O `jsPDF` (437 kB) vive em
   `utils/relatorioFatura.js`, importado com `await import()` só em Relatórios (e adiantado ao clicar em "Gerar", para o compartilhar do

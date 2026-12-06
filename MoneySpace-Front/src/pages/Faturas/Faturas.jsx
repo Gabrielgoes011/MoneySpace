@@ -9,7 +9,7 @@ import { Button, Chip, Spinner, Tabs, toast, useOverlayState } from '@heroui/rea
 import { FiPlus, FiChevronsLeft } from 'react-icons/fi';
 import Seletor from '../../components/Seletor';
 import useIsMobile from '../../hooks/useIsMobile';
-import { listarCartoes } from '../../services/cartaoService';
+import { listarCartoesResumo } from '../../services/cartaoService';
 import { listarUsuarios } from '../../services/usuarioService';
 import { listarCategorias } from '../../services/categoriaService';
 import {
@@ -77,7 +77,7 @@ export default function Faturas() {
 
   // Carrega cartões, membros e categorias (para os selects e lançamentos).
   useEffect(() => {
-    Promise.all([listarCartoes(), listarUsuarios(), listarCategorias()])
+    Promise.all([listarCartoesResumo(), listarUsuarios(), listarCategorias()])
       .then(([cartoesResposta, usuariosResposta, categoriasResposta]) => {
         setCartoes(cartoesResposta.cartoes);
         setUsuarios(usuariosResposta.usuarios);
@@ -196,16 +196,26 @@ export default function Faturas() {
       .catch((e) => toast.danger(e.message));
   };
 
+  // Atualiza um lançamento só na tela (sem esperar o servidor). Os totais e os cards derivam desta lista.
+  const atualizarLancamentoNaTela = (idLancamento, campos) => {
+    setDados((atual) => (atual
+      ? { ...atual, lancamentos: atual.lancamentos.map((l) => (l.id === idLancamento ? { ...l, ...campos } : l)) }
+      : atual));
+  };
+
+  // Status e categoria reagem NA HORA: muda na tela primeiro e confirma com o servidor em segundo plano.
+  // Se o servidor recusar (fatura fechada, rede), avisa e recarrega a fatura para voltar ao valor real.
   const mudarStatus = (idLancamento, chaveStatus) => {
-    alterarStatusLancamento(idLancamento, STATUS[chaveStatus].valorBanco)
-      .then(carregarFatura)
-      .catch((e) => toast.danger(e.message));
+    const statusNovo = STATUS[chaveStatus].valorBanco;
+    atualizarLancamentoNaTela(idLancamento, { statusTransacao: statusNovo });
+    alterarStatusLancamento(idLancamento, statusNovo)
+      .catch((e) => { toast.danger(e.message); carregarFatura(); });
   };
 
   const mudarCategoria = (idLancamento, valorCategoria) => {
+    atualizarLancamentoNaTela(idLancamento, { categoria: valorCategoria === '' ? null : valorCategoria });
     editarLancamento(idLancamento, { categoria: valorCategoria })
-      .then(carregarFatura)
-      .catch((e) => toast.danger(e.message));
+      .catch((e) => { toast.danger(e.message); carregarFatura(); });
   };
 
   const abrirNovoLancamento = () => {

@@ -19,6 +19,7 @@ import pgErrorHandler, { CODIGO_UNIQUE_VIOLATION } from '../../../utils/pgErrorH
 import { buscarPapelRepository, buscarUsuarioPorIdRepository } from '../usuario/cadUsuario.Repositories.js';
 import {
   listarCartoesRepository,
+  listarCartoesResumoRepository,
   desmarcarPrincipalRepository,
   criarCartaoRepository,
   buscarCartaoPorIdRepository,
@@ -52,6 +53,25 @@ async function listarCartoes(req, res) {
 
   } catch (error) {
     console.error('Erro ao listar cartões na etapa do controller:', error);
+    const secureMessage = pgErrorHandler(error, 'Erro ao listar os cartões.');
+    return httpResponse.error(res, secureMessage);
+  }
+}
+//#endregion
+
+//#region => listar cartões em versão resumida
+//resposta: { cartoes: [{ id, nome, final, principal }] }
+//usada pelos seletores de Faturas e Relatórios: não manda limite, dias de fechamento/vencimento nem o dono
+async function listarCartoesResumo(req, res) {
+  try {
+    //1º passo: busca só as colunas dos seletores
+    const cartoes = await listarCartoesResumoRepository(req.db);
+
+    //retorna a lista resumida
+    return httpResponse.success(res, 'Cartões listados com sucesso!', { cartoes });
+
+  } catch (error) {
+    console.error('Erro ao listar cartões (resumo) na etapa do controller:', error);
     const secureMessage = pgErrorHandler(error, 'Erro ao listar os cartões.');
     return httpResponse.error(res, secureMessage);
   }
@@ -206,6 +226,7 @@ async function excluirCartao(req, res) {
 //#region => exportação das funções
 export {
   listarCartoes,
+  listarCartoesResumo,
   criarCartao,
   excluirCartao
 }
