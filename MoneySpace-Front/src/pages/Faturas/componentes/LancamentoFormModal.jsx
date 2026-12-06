@@ -161,7 +161,8 @@ export default function LancamentoFormModal({ state, idFatura, lancamento = null
   return (
     <Modal state={state}>
       <Modal.Backdrop>
-        <Modal.Container>
+        {/* Celular: sobe de baixo até o meio da tela e desce ao fechar (animação "modal-sobe" no index.css) */}
+        <Modal.Container placement="center" className="modal-sobe">
           <Modal.Dialog className="sm:max-w-lg">
             <Modal.CloseTrigger />
             <Formulario

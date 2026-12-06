@@ -27,6 +27,14 @@ body {
   input, select, textarea { font-size: 16px !important; }
 }
 
+/* ── Barra de navegação flutuante do celular ──────────────────────────────
+   --barra-fundo : distância da barra até o fim da tela (respeita a área segura do iPhone).
+   --barra-altura: altura aproximada da cápsula.
+   Usadas pela barra (AppLayout), pelo respiro do conteúdo e pelo botão "+" flutuante (Faturas). */
+:root {
+  --barra-fundo: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.25rem));
+  --barra-altura: 4rem;
+}
 /* ── Cor da marca: verde estilo Spotify ───────────────────────── */
 :root, [data-theme="light"] {
   --accent: #14873b;
@@ -35,4 +43,32 @@ body {
 .dark, [data-theme="dark"] {
   --accent: #1db954;
   --accent-foreground: #000000;
+}
+
+/* ── Modal que sobe de baixo até o meio da tela (celular) ─────────────────
+   Uso: <Modal.Container placement="center" className="modal-sobe">.
+   Ao abrir, desliza de baixo para o meio. Ao fechar, desliza de volta para baixo.
+   Só no celular: no PC o modal mantém a animação padrão do HeroUI. */
+@keyframes modal-sobe-entrada {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes modal-sobe-saida {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+@media (max-width: 639px) {
+  .modal__container.modal-sobe[data-entering="true"] {
+    animation: modal-sobe-entrada 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .modal__container.modal-sobe[data-exiting="true"] {
+    animation: modal-sobe-saida 280ms cubic-bezier(0.55, 0, 1, 0.45) both;
+  }
+}
+/* Quem pediu menos movimento no aparelho: sem deslizar, só aparece e some */
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
+  .modal__container.modal-sobe[data-entering="true"],
+  .modal__container.modal-sobe[data-exiting="true"] {
+    animation: none;
+  }
 }

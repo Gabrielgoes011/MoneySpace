@@ -132,15 +132,18 @@ export default function AppLayout() {
           </aside>
         )}
 
-        <main className={`mx-auto w-full max-w-7xl ${isMobile ? 'min-w-0 overflow-y-auto overscroll-contain p-4' : 'p-8'}`}><Suspense fallback={<div className="flex justify-center p-16"><Spinner /></div>}><Outlet /></Suspense></main>
+        <main className={`mx-auto w-full max-w-7xl ${isMobile ? 'min-w-0 overflow-y-auto overscroll-contain p-4 pb-[calc(var(--barra-fundo)+var(--barra-altura)+1rem)]' : 'p-8'}`}><Suspense fallback={<div className="flex justify-center p-16"><Spinner /></div>}><Outlet /></Suspense></main>
       </div>
 
       {/* ── Barra inferior (celular) ─────────────────────────── */}
       {isMobile && (
-        <nav className="z-40 flex shrink-0 justify-around border-t border-separator bg-background/95 pb-[env(safe-area-inset-bottom)] pt-1 backdrop-blur">
+        // Cápsula flutuante: fica por cima do conteúdo, que passa por baixo com um leve desfoque.
+        // O item ativo ganha uma "pílula" de fundo verde claro com o ícone e o texto em verde.
+        <nav aria-label="Navegação principal"
+          className="fixed inset-x-3 bottom-(--barra-fundo) z-40 flex items-center justify-around gap-1 rounded-full border border-separator bg-background/80 p-1.5 shadow-lg backdrop-blur-xl">
           {itens.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} className={({ isActive }) =>
-              `flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-xs ${isActive ? 'text-accent' : 'text-muted'}`}>
+              `flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-xs font-medium transition-colors ${isActive ? 'bg-accent/15 text-accent' : 'text-muted'}`}>
               <Icon size={20} />{label}
             </NavLink>
           ))}

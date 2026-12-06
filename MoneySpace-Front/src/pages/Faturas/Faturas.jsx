@@ -213,6 +213,9 @@ export default function Faturas() {
     modalLancar.open();
   };
 
+  // Celular: o "+" flutuante só aparece com a fatura aberta (fechada não aceita lançamento novo).
+  const mostrarBotaoFlutuante = isMobile && fatura && !fatura.fechada;
+
   const abrirEditarLancamento = (tr) => {
     setLancamentoEditando(tr);
     modalLancar.open();
@@ -363,7 +366,8 @@ export default function Faturas() {
   }
 
   return (
-    <div className="space-y-6">
+    // pb-20 no celular: deixa espaço para o botão flutuante não cobrir o fim da lista
+    <div className={`space-y-6 ${mostrarBotaoFlutuante ? 'pb-20' : ''}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Faturas</h1>
@@ -400,7 +404,7 @@ export default function Faturas() {
               <FiPlus size={16} /> Abrir próxima fatura
             </Button>
           )}
-          {fatura && !fatura.fechada && (
+          {fatura && !fatura.fechada && !isMobile && (
             <Button className="min-[420px]:col-span-2 sm:col-auto" variant="secondary" onPress={abrirNovoLancamento}>
               <FiPlus size={16} /> Lançar gasto
             </Button>
@@ -409,6 +413,14 @@ export default function Faturas() {
       </div>
 
       {corpo}
+
+      {/* Celular: botão "+" flutuante para lançar gasto, acima da barra inferior (respeita a área segura do iPhone). */}
+      {mostrarBotaoFlutuante && (
+        <Button isIconOnly aria-label="Lançar gasto" onPress={abrirNovoLancamento}
+          className="fixed bottom-[calc(var(--barra-fundo)+var(--barra-altura)+0.75rem)] right-4 z-30 size-14 rounded-full shadow-lg">
+          <FiPlus size={26} />
+        </Button>
+      )}
 
       {cartoes.length > 0 && (
         <>

@@ -36,8 +36,9 @@ function App() {
       <ThemeProvider>
         <PrivacidadeProvider>
         <BrowserRouter>
-          {/* Toast do HeroUI: toast.success('...'), toast.danger('...') */}
-          <Toast.Provider />
+          {/* Toast do HeroUI: toast.success('...'), toast.danger('...').
+              Aparece no topo, logo abaixo do cabeçalho (3,5rem + área do notch do iPhone + folga), para não ficar atrás da barra de baixo. */}
+          <Toast.Provider placement="top" className="top-[calc(env(safe-area-inset-top)+4rem)]" />
           <AppRoutes />
         </BrowserRouter>
         </PrivacidadeProvider>

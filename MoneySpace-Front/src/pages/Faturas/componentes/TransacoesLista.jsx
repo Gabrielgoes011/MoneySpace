@@ -190,7 +190,7 @@ function CategoriaSelect({ tr, categorias, onChange, desabilitado, className = '
       onSelectionChange={(k) => onChange(tr.id, k === SEM_CATEGORIA ? '' : k)}
       className={className}
     >
-      <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
+      <Select.Trigger><Select.Value className="min-w-0 truncate text-sm" /><Select.Indicator /></Select.Trigger>
       <Select.Popover>
         <ListBox>
           {itens.map((i) => (
@@ -358,8 +358,8 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
   // Valor atual do filtro de cada coluna (para abrir o menu já preenchido).
   const filtroDaColuna = (idColuna) => termos.find((parte) => parte.coluna === idColuna)?.valor ?? '';
 
-  const barraFiltros = (
-    <div className="space-y-2">
+  const campoPesquisa = (
+    <div>
       <SearchField aria-label="Pesquisar lançamentos" value={pesquisa} onChange={filtrar(setPesquisa)} fullWidth>
         <SearchField.Group>
           <SearchField.SearchIcon />
@@ -367,13 +367,14 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
           <SearchField.ClearButton />
         </SearchField.Group>
       </SearchField>
-
-      {isMobile && (
-        <Seletor rotulo="Ordenar" itens={OPCOES_ORDEM} valor={`${ordem.column}:${ordem.direction}`}
-          onChange={(valor) => { const [column, direction] = valor.split(':'); setOrdem({ column, direction }); }}
-          className="w-full" />
-      )}
     </div>
+  );
+
+  // Ordenação no celular (no PC é o menu do título da coluna).
+  const seletorOrdem = (
+    <Seletor rotulo="Ordenar" itens={OPCOES_ORDEM} valor={`${ordem.column}:${ordem.direction}`}
+      onChange={(valor) => { const [column, direction] = valor.split(':'); setOrdem({ column, direction }); }}
+      className="w-full" />
   );
 
   const rodape = (
@@ -393,36 +394,33 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
   if (isMobile) {
     return (
       <div className="space-y-3">
-        {barraFiltros}
+        {/* A pesquisa fica presa embaixo do topo enquanto a lista rola (o <main> do celular é quem rola). */}
+        <div className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur">{campoPesquisa}</div>
+        {seletorOrdem}
         {itens.length === 0 ? vazio : itens.map((tr) => (
-          <Card key={tr.id} className={tr.rateado ? 'border border-accent/40 bg-accent/5' : undefined}>
-            <Card.Content className="gap-3">
-              {/* 1ª linha: nome (até 2 linhas) e valor. Sem botões aqui, para o nome ter espaço. */}
+          <Card key={tr.id} className={`gap-2 p-3 ${tr.rateado ? 'border border-accent/40 bg-accent/5' : ''}`}>
+            <Card.Content className="gap-2">
+              {/* 1ª linha: à esquerda nome (até 2 linhas) e data, portador, parcela e divisão; à direita valor e, embaixo dele, editar e excluir. */}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="line-clamp-2 break-words text-sm font-medium">{tr.estabelecimento}</p>
-                  <p className="mt-0.5 text-xs text-muted">{dataCurta(tr.data)} · {tr.portador.split(' ')[0]}</p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                    <span>{dataCurta(tr.data)} · {tr.portador.split(' ')[0]}</span>
+                    {tr.parcela && tr.parcela !== '-' && <Chip size="sm" variant="soft">{tr.parcela}</Chip>}
+                    {tr.rateado && <MarcaRateio tr={tr} onRateio={onRateio} grande />}
+                  </div>
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="flex shrink-0 flex-col items-end">
                   <p className="font-semibold tabular-nums">{moedaTela(tr.valor)}</p>
                   {tr.recebido > 0 && <p className="text-xs text-accent tabular-nums">recebido {moedaTela(tr.recebido)}</p>}
-                </div>
-              </div>
-              {/* 2ª linha: status e categoria lado a lado, cada um com metade da largura. */}
-              <div className="grid grid-cols-2 gap-2">
-                <StatusSelect tr={tr} onChange={onStatus} desabilitado={bloqueada} className="w-full min-w-0" />
-                <CategoriaSelect tr={tr} categorias={categorias} onChange={onCategoria} desabilitado={bloqueada} className="w-full min-w-0" />
-              </div>
-              {/* 3ª linha: parcela e rateio à esquerda, editar e excluir à direita. */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  {tr.parcela && tr.parcela !== '-' && <Chip size="sm" variant="soft">{tr.parcela}</Chip>}
-                  {tr.rateado && <MarcaRateio tr={tr} onRateio={onRateio} grande />}
-                </div>
-                <div className="ml-auto">
                   <AcoesLancamento tr={tr} desabilitado={bloqueada} onEditar={onEditar} onExcluir={onExcluir}
                     onRateio={onRateio} semRateio tamanho="md" />
                 </div>
+              </div>
+              {/* 2ª linha: status (largura fixa, para alinhar entre os cards) e categoria (o resto da largura, em uma linha só). */}
+              <div className="grid grid-cols-[10rem_minmax(0,1fr)] gap-2">
+                <StatusSelect tr={tr} onChange={onStatus} desabilitado={bloqueada} className="w-full min-w-0" />
+                <CategoriaSelect tr={tr} categorias={categorias} onChange={onCategoria} desabilitado={bloqueada} className="w-full min-w-0" />
               </div>
             </Card.Content>
           </Card>
@@ -434,7 +432,7 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
 
   return (
     <div className="space-y-3">
-      {barraFiltros}
+      {campoPesquisa}
       <Table>
         <Table.ScrollContainer>
           <Table.Content aria-label="Lançamentos da fatura" className="min-w-[760px]">

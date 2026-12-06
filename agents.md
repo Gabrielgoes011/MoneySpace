@@ -12,6 +12,9 @@ código real, o CÓDIGO vence: corrija este arquivo.
 ## Regras de manutenção
 - GIT: NUNCA fazer `git commit` (nem `add`, `push`, `reset`, etc. que registre ou publique algo) sem o Gabriel pedir
   explicitamente naquela hora. Só leitura (`status`, `log`, `diff`) é livre. Terminou a tarefa: avisa e espera.
+- BUILD DO FRONT: só roda `npm run build:front` (que atualiza o `dist` commitado) quando o Gabriel disser que vai commitar. Não buildar a
+  cada mudança. Para só conferir se compila, usar uma pasta temporária (`npx vite build --outDir $env:TEMP\ms-check --emptyOutDir`),
+  sem tocar no `dist`.
 - Ler antes de codar. Atualizar ESTADO/ESTRUTURA/DÍVIDAS sempre que algo mudar.
 - Fatos e caminhos exatos, sem enfeite.
 
@@ -123,6 +126,9 @@ App financeiro familiar multi-tenant (1 `familia` = 1 tenant, RLS do PostgreSQL 
 ### Frontend
 - HeroUI v3 PRIMEIRO. API composta (`Card.Header`, `Select.Trigger`, `Table.ScrollContainer`,
   `Modal.Backdrop/Container/Dialog`, `Pagination.*`, `Avatar.Fallback`). `Chip variant="soft"` (não existe `flat`/`primary`).
+- Modal que sobe do rodapé até o meio da tela no celular (e desce ao fechar): `<Modal.Container placement="center" className="modal-sobe">`.
+  A animação está no fim do `index.css` (só abaixo de 640px, respeita "reduzir movimento"). Em uso no `LancamentoFormModal`; os outros
+  modais ainda usam a animação padrão do HeroUI.
 - Modal: `const modal = useOverlayState()`; `<Modal state={modal}>`; formulário em componente interno com `key` p/ resetar.
 - Tokens de cor: `text-muted`, `text-accent`, `bg-accent/10`, `border-separator`, `bg-default`.
 - COR DA MARCA: verde estilo Spotify via override de `--accent` no fim de `src/index.css`
