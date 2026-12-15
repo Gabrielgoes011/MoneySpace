@@ -6,6 +6,7 @@ import { Modal, Button, Card, Chip, Input, Label, Spinner, TextField, toast } fr
 import { FiPlus, FiTrash2, FiDollarSign, FiEdit2, FiUserX, FiRotateCcw } from 'react-icons/fi';
 import useIsMobile from '../../../hooks/useIsMobile';
 import { moedaTela as moeda, dataCurta } from '../../../utils/formatar';
+import { campoDinheiro, formatarDinheiro, semMilhar } from '../../../utils/mascaras';
 import {
   buscarRateio,
   cadastrarParte,
@@ -68,12 +69,12 @@ function ParteRateio({ parte, portador, onExecutar }) {
 
   const pagar = (e) => {
     e.preventDefault();
-    rodar(registrarPagamento(parte.id, { valor, dataPagamento: data }), 'Pagamento registrado.');
+    rodar(registrarPagamento(parte.id, { valor: semMilhar(valor), dataPagamento: data }), 'Pagamento registrado.');
   };
 
   const mudarValor = (e) => {
     e.preventDefault();
-    rodar(editarParte(parte.id, valor), 'Valor da parte atualizado.');
+    rodar(editarParte(parte.id, semMilhar(valor)), 'Valor da parte atualizado.');
   };
 
   return (
@@ -107,7 +108,7 @@ function ParteRateio({ parte, portador, onExecutar }) {
         {acao === null && (
           <div className="flex flex-wrap gap-2">
             {!parte.absorvido && (
-              <Button size="sm" onPress={() => abrir('pagar', parte.saldo > 0 ? String(parte.saldo).replace('.', ',') : '')}>
+              <Button size="sm" onPress={() => abrir('pagar', parte.saldo > 0 ? formatarDinheiro(parte.saldo) : '')}>
                 <FiDollarSign size={14} /> Registrar pagamento
               </Button>
             )}
@@ -121,7 +122,7 @@ function ParteRateio({ parte, portador, onExecutar }) {
                 <FiUserX size={14} /> Absorver
               </Button>
             )}
-            <Button size="sm" variant="ghost" onPress={() => abrir('valor', String(parte.valorPrevisto).replace('.', ','))}>
+            <Button size="sm" variant="ghost" onPress={() => abrir('valor', formatarDinheiro(parte.valorPrevisto))}>
               <FiEdit2 size={14} /> Valor previsto
             </Button>
             <Button isIconOnly size="sm" variant="ghost" aria-label={`Remover ${parte.nome}`}
@@ -137,7 +138,7 @@ function ParteRateio({ parte, portador, onExecutar }) {
             <div className="grid grid-cols-2 gap-2">
               <TextField fullWidth>
                 <Label>Valor recebido (R$)</Label>
-                <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" autoFocus required />
+                <Input value={valor} {...campoDinheiro(setValor)} placeholder="0,00" autoFocus required />
               </TextField>
               <TextField fullWidth>
                 <Label>Data</Label>
@@ -156,7 +157,7 @@ function ParteRateio({ parte, portador, onExecutar }) {
           <form onSubmit={mudarValor} className="space-y-2">
             <TextField fullWidth>
               <Label>Valor previsto de {parte.nome} (R$)</Label>
-              <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} autoFocus required />
+              <Input value={valor} {...campoDinheiro(setValor)} autoFocus required />
             </TextField>
             <div className="flex gap-2">
               <Button size="sm" type="submit">Salvar valor</Button>
@@ -209,7 +210,7 @@ function Conteudo({ state, lancamento, onMudou }) {
 
   const incluirPessoa = async (e) => {
     e.preventDefault();
-    const deuCerto = await executar(cadastrarParte({ idLancamento: lancamento.id, nome, valor }), 'Pessoa incluída na divisão.');
+    const deuCerto = await executar(cadastrarParte({ idLancamento: lancamento.id, nome, valor: semMilhar(valor) }), 'Pessoa incluída na divisão.');
     if (deuCerto) { setNome(''); setValor(''); }
   };
 
@@ -282,8 +283,8 @@ function Conteudo({ state, lancamento, onMudou }) {
             <TextField fullWidth>
               <Label>Parte (R$)</Label>
               <Input
-                inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} required
-                placeholder={resumo.naoRateado > 0 ? String(resumo.naoRateado).replace('.', ',') : '0,00'}
+                value={valor} {...campoDinheiro(setValor)} required
+                placeholder={resumo.naoRateado > 0 ? formatarDinheiro(resumo.naoRateado) : '0,00'}
               />
             </TextField>
           </div>

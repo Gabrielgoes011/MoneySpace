@@ -16,6 +16,7 @@ import {
   fecharFatura,
   abrirFatura,
   cadastrarLancamento,
+  cadastrarLancamentosEmLote,
   alterarStatusLancamento
 } from './fatura.controller.js';
 
@@ -49,6 +50,10 @@ router.post('/faturas/abrir/:id', verificaToken, rlsMiddleware, abrirFatura);
 // Lança um gasto manualmente na fatura aberta
 router.post('/faturas/lancamentos/cadastrar', verificaToken, rlsMiddleware, cadastrarLancamento);
 //body: { idFatura, dataCompra (AAAA-MM-DD), estabelecimento, valor, idUsuario?, categoria?, parcela?, statusTransacao? }
+
+// Lança vários gastos de uma vez (tudo ou nada)
+router.post('/faturas/lancamentos/cadastrar-lote', verificaToken, rlsMiddleware, cadastrarLancamentosEmLote);
+//body: { idFatura, lancamentos: [{ dataCompra, estabelecimento, valor, idUsuario?, categoria?, parcela?, statusTransacao? }] }
 
 // Edita um lançamento (só se a fatura estiver aberta). Campo não enviado fica como está.
 router.post('/faturas/lancamentos/editar/:id', verificaToken, rlsMiddleware, editarLancamento);

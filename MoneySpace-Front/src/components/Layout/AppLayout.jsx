@@ -1,5 +1,5 @@
 // Casca do app: barra superior + lateral recolhível (PC) ou barra inferior (celular).
-import { Suspense, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Chip, Spinner } from '@heroui/react';
 import { FiSun, FiMoon, FiLayers, FiUsers, FiChevronDown, FiEye, FiEyeOff } from 'react-icons/fi';
@@ -7,7 +7,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { usePrivacidade } from '../../context/PrivacidadeContext';
 import useIsMobile from '../../hooks/useIsMobile';
+import useBarraCompacta from '../../hooks/useBarraCompacta';
 import MenuNavegacao from './MenuNavegacao';
+import BarraInferior from './BarraInferior';
 import { filtrarItens } from './navegacao';
 import { lerFamiliaAtiva, limparFamiliaAtiva } from '../../services/familiaAtiva';
 
@@ -34,7 +36,7 @@ function ItemLateral({ item }) {
         <FiChevronDown size={14} className={`transition-transform ${aberto ? 'rotate-180' : ''}`} />
       </button>
       {/* Animação de altura: grid-rows 0fr -> 1fr */}
-      <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${aberto ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+      <div className={`grid transition-[grid-template-rows,opacity] duration-(--dur-lenta) ease-in-out ${aberto ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
         inert={!aberto}>
         <div className="overflow-hidden">
           <div className="ml-4 mt-1 flex flex-col gap-1 border-l border-separator pl-2">
@@ -59,6 +61,10 @@ export default function AppLayout() {
   const { ocultar, alternar: alternarValores } = usePrivacidade();
   const navigate = useNavigate();
   const [sidebarAberta, setSidebarAberta] = useState(lerSidebar);
+  // Celular: a barra inferior encolhe ao rolar para baixo e volta ao rolar para cima (a rolagem acontece no <main>).
+  const rolagemRef = useRef(null);
+  const { pathname } = useLocation();
+  const [barraCompacta, setBarraCompacta] = useBarraCompacta(rolagemRef, isMobile, pathname);
 
   // dono do app dentro de outra família: mostra o nome dela e o aviso para voltar
   const familiaAtiva = ehMaster ? lerFamiliaAtiva() : null;
@@ -84,7 +90,7 @@ export default function AppLayout() {
   };
 
   return (
-    <div className={`flex flex-col bg-background text-foreground ${isMobile ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
+    <div data-barra={barraCompacta ? 'compacta' : undefined} className={`flex flex-col bg-background text-foreground ${isMobile ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
       {/* ── Barra superior ───────────────────────────────────── */}
       <header className="sticky top-0 z-40 flex shrink-0 h-[calc(3.5rem+env(safe-area-inset-top))] items-center pt-[env(safe-area-inset-top)] gap-2 border-b border-separator bg-background/90 px-3 backdrop-blur">
         <MenuNavegacao
@@ -124,30 +130,20 @@ export default function AppLayout() {
         {/* A largura anima; o conteúdo interno mantém w-56 para não "espremer" o texto. */}
         {!isMobile && (
           <aside inert={!sidebarAberta}
-            className={`sticky top-14 h-[calc(100dvh-3.5rem)] shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out ${
+            className={`sticky top-14 h-[calc(100dvh-3.5rem)] shrink-0 overflow-hidden transition-[width] duration-(--dur-lenta) ease-in-out ${
               sidebarAberta ? 'w-56 border-r border-separator' : 'w-0'}`}>
-            <nav className={`flex w-56 flex-col gap-1 p-3 transition-opacity duration-300 ${sidebarAberta ? 'opacity-100' : 'opacity-0'}`}>
+            <nav className={`flex w-56 flex-col gap-1 p-3 transition-opacity duration-(--dur-lenta) ${sidebarAberta ? 'opacity-100' : 'opacity-0'}`}>
               {itens.map((item) => <ItemLateral key={item.to} item={item} />)}
             </nav>
           </aside>
         )}
 
-        <main className={`mx-auto w-full max-w-7xl ${isMobile ? 'min-w-0 overflow-y-auto overscroll-contain p-4 pb-[calc(var(--barra-fundo)+var(--barra-altura)+1rem)]' : 'p-8'}`}><Suspense fallback={<div className="flex justify-center p-16"><Spinner /></div>}><Outlet /></Suspense></main>
+        <main ref={rolagemRef} className={`mx-auto w-full max-w-7xl ${isMobile ? 'min-w-0 overflow-y-auto overscroll-contain p-4 pb-[calc(var(--barra-fundo)+var(--barra-altura)+1rem)]' : 'p-8'}`}><Suspense fallback={<div className="flex justify-center p-16"><Spinner /></div>}><Outlet /></Suspense></main>
       </div>
 
       {/* ── Barra inferior (celular) ─────────────────────────── */}
       {isMobile && (
-        // Cápsula flutuante: fica por cima do conteúdo, que passa por baixo com um leve desfoque.
-        // O item ativo ganha uma "pílula" de fundo verde claro com o ícone e o texto em verde.
-        <nav aria-label="Navegação principal"
-          className="fixed inset-x-3 bottom-(--barra-fundo) z-40 flex items-center justify-around gap-1 rounded-full border border-separator bg-background/80 p-1.5 shadow-lg backdrop-blur-xl">
-          {itens.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} className={({ isActive }) =>
-              `flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-xs font-medium transition-colors ${isActive ? 'bg-accent/15 text-accent' : 'text-muted'}`}>
-              <Icon size={20} />{label}
-            </NavLink>
-          ))}
-        </nav>
+        <BarraInferior itens={itens} compacta={barraCompacta} aoTocar={() => setBarraCompacta(false)} />
       )}
     </div>
   );

@@ -34,6 +34,17 @@ body {
 :root {
   --barra-fundo: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.25rem));
   --barra-altura: 4rem;
+  /* Altura da barra NESTE momento: ela encolhe ao rolar para baixo (ver BarraInferior). Só o botão "+" de Faturas usa esta;
+     o respiro do conteúdo continua com --barra-altura (fixo), senão a rolagem pularia a cada mudança. */
+  --barra-altura-atual: var(--barra-altura);
+}
+[data-barra="compacta"] {
+  --barra-altura-atual: 3.25rem;
+}
+
+/* Quem pediu menos movimento no aparelho: a barra troca de tamanho sem animar */
+@media (prefers-reduced-motion: reduce) {
+  .barra-nav, .barra-nav * { transition-duration: 0.01ms !important; }
 }
 /* ── Cor da marca: verde estilo Spotify ───────────────────────── */
 :root, [data-theme="light"] {
@@ -43,6 +54,37 @@ body {
 .dark, [data-theme="dark"] {
   --accent: #1db954;
   --accent-foreground: #000000;
+}
+
+/* ── Movimento: durações e curvas padrão ──────────────────────────────────
+   Use estes valores em vez de números soltos, para o app todo ter o mesmo ritmo.
+   rápida  = micro feedback (hover, pressionar)
+   normal  = elementos pequenos (menus, abas, esmaecer)
+   lenta   = elementos grandes (modal, painéis que abrem e fecham)
+   destaque = aviso de que um valor mudou
+   Em classes do Tailwind: duration-(--dur-normal), ease-(--ease-entrada). */
+:root {
+  --dur-rapida: 150ms;
+  --dur-normal: 200ms;
+  --dur-lenta: 300ms;
+  --dur-destaque: 600ms;
+  --ease-entrada: cubic-bezier(0.22, 1, 0.36, 1);   /* chega rápido e assenta devagar */
+  --ease-saida: cubic-bezier(0.55, 0, 1, 0.45);     /* sai devagar e acelera */
+}
+
+/* ── Destaque de valor que mudou ──────────────────────────────────────────
+   O componente CardDestaque troca esta classe quando o total muda por ação do usuário
+   (ex.: trocar o status de um lançamento). Um anel verde aparece e some. */
+@keyframes card-destaque {
+  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent); transform: scale(1); }
+  35%  { box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 40%, transparent); transform: scale(1.02); }
+  100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+}
+.card-destaque {
+  animation: card-destaque var(--dur-destaque) var(--ease-entrada) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-destaque { animation: none; }
 }
 
 /* ── Modal que sobe de baixo até o meio da tela (celular) ─────────────────
@@ -59,10 +101,10 @@ body {
 }
 @media (max-width: 639px) {
   .modal__container.modal-sobe[data-entering="true"] {
-    animation: modal-sobe-entrada 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: modal-sobe-entrada var(--dur-lenta) var(--ease-entrada) both;
   }
   .modal__container.modal-sobe[data-exiting="true"] {
-    animation: modal-sobe-saida 200ms cubic-bezier(0.55, 0, 1, 0.45) both;
+    animation: modal-sobe-saida var(--dur-normal) var(--ease-saida) both;
   }
 }
 /* Quem pediu menos movimento no aparelho: sem deslizar, só aparece e some */

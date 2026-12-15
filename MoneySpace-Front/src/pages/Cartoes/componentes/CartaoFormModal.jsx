@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Modal, Button, Input, Label, TextField, Switch, toast } from '@heroui/react';
 import Seletor from '../../../components/Seletor';
 import { criarCartao } from '../../../services/cartaoService';
+import { campoDinheiro, semMilhar } from '../../../utils/mascaras';
 
 // Campo de texto padrão do formulário (mesmo estilo do cadastro de usuários)
 function Campo({ rotulo, ...props }) {
@@ -59,7 +60,7 @@ function Formulario({ state, usuarios, onSalvo }) {
       nome: f.nome.trim(),
       final: f.final.trim(),
       idUsuario: f.idUsuario,
-      limite: f.limite === '' ? undefined : Number(f.limite.replace(',', '.')),
+      limite: f.limite === '' ? undefined : Number(semMilhar(f.limite).replace(',', '.')),
       diaFechamento: f.diaFechamento === '' ? undefined : Number(f.diaFechamento),
       diaVencimento: f.diaVencimento === '' ? undefined : Number(f.diaVencimento),
       principal: f.principal,
@@ -98,7 +99,7 @@ function Formulario({ state, usuarios, onSalvo }) {
         </div>
 
         <div className="grid grid-cols-3 gap-3">
-          <Campo rotulo="Limite (R$)" inputMode="decimal" value={f.limite} onChange={set('limite')} />
+          <Campo rotulo="Limite (R$)" value={f.limite} {...campoDinheiro((limite) => setF((x) => ({ ...x, limite })))} />
           <Campo rotulo="Fecha dia" inputMode="numeric" value={f.diaFechamento} onChange={alterarFechamento} />
           <Campo rotulo="Vence dia" inputMode="numeric" value={f.diaVencimento} onChange={alterarVencimento} />
         </div>

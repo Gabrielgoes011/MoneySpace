@@ -222,6 +222,31 @@ async function criarLancamentoRepository(db, dadosLancamento) {
     return resultado.rows[0];
 }
 
+//grava vários lançamentos numa consulta só (a lista vai inteira em JSON no parâmetro $2)
+async function criarLancamentosRepository(db, idFatura, lancamentos, usuarioCadastro) {
+
+    //executa a consulta SQL que insere uma linha por item da lista, na família atual
+    const resultado = await db.query(`
+        INSERT INTO fatura_transacao
+            (id_familia, id_fatura, dt_compra, estabelecimento, portador, valor, parcela, categoria, status_transacao, rateado, usuario_cadastro)
+        SELECT
+            current_setting('app.current_familia_id', true)::uuid, $1, a.dt_compra, a.estabelecimento, a.portador, a.valor, a.parcela, a.categoria, a.status_transacao, false, $3
+        FROM json_to_recordset($2::json) AS a(
+            dt_compra date,
+            estabelecimento text,
+            portador text,
+            valor numeric,
+            parcela text,
+            categoria text,
+            status_transacao text
+        )`,
+        [idFatura, JSON.stringify(lancamentos), usuarioCadastro]
+    );
+
+    //retorna quantos foram gravados
+    return resultado.rowCount;
+}
+
 //busca um lançamento com o status da fatura dele (para saber se pode alterar)
 async function buscarLancamentoComFaturaRepository(db, idTransacao) {
 
@@ -401,6 +426,7 @@ export {
     fecharFaturaRepository,
     buscarCategoriaRepository,
     criarLancamentoRepository,
+    criarLancamentosRepository,
     buscarLancamentoComFaturaRepository,
     alterarStatusLancamentoRepository
 }

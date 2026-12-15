@@ -4,6 +4,7 @@ import { usePrivacidade } from '../../context/PrivacidadeContext';
 import { useEffect, useState } from 'react';
 import { Spinner, toast } from '@heroui/react';
 import Seletor from '../../components/Seletor';
+import { EsqueletoInicio } from '../../components/Esqueletos';
 import { buscarDashboard } from '../../services/dashboardService';
 import { properCase } from '../../utils/formatar';
 import ResumoCards from '../Faturas/componentes/ResumoCards';
@@ -55,8 +56,17 @@ export default function Dashboard() {
   if (erro) {
     return <p className="rounded-xl border border-dashed border-separator p-10 text-center text-danger">{erro}</p>;
   }
+  // Primeira carga: mostra o título e a forma da tela (esqueleto) em vez de um spinner no vazio.
   if (!dados) {
-    return <div className="flex justify-center p-16"><Spinner /></div>;
+    return (
+      <div className="space-y-5 md:space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold">Início</h1>
+          <p className="text-sm text-muted">Visão geral dos cartões da família</p>
+        </div>
+        <EsqueletoInicio />
+      </div>
+    );
   }
 
   // Cartão exibido: o escolhido pelo usuário ou o que o back devolveu como padrão.
@@ -112,21 +122,28 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {semLancamentos && (
-        <p className="text-sm text-muted">Sem lançamentos neste período para o cartão escolhido.</p>
-      )}
+      {/* Ao trocar cartão ou mês, o conteúdo anterior fica esmaecido (e sem clique) até o novo chegar.
+          O atraso de 150 ms evita piscar quando a resposta é rápida. */}
+      <div
+        aria-busy={carregando}
+        className={`space-y-5 transition-opacity duration-(--dur-normal) md:space-y-6 ${carregando ? 'pointer-events-none opacity-60 delay-150' : ''}`}
+      >
+        {semLancamentos && (
+          <p className="text-sm text-muted">Sem lançamentos neste período para o cartão escolhido.</p>
+        )}
 
-      <ResumoCards c={resumo} />
+        <ResumoCards c={resumo} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <AnalisePortador dados={gastosPorPortador} />
-        <AnaliseCategoria dados={gastosPorCategoria} />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <AnalisePortador dados={gastosPorPortador} />
+          <AnaliseCategoria dados={gastosPorCategoria} />
+        </div>
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Cartões</h2>
+          <CartoesDashboard cartoes={cartoesFiltrados} />
+        </section>
       </div>
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Cartões</h2>
-        <CartoesDashboard cartoes={cartoesFiltrados} />
-      </section>
     </div>
   );
 }

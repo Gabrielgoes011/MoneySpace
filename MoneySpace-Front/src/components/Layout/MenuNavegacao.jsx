@@ -62,7 +62,7 @@ export default function MenuNavegacao({ itens, user, familia, isDark, onTema, on
 
       {/* Sempre montado para animar: fade + leve descida + zoom. */}
       <div inert={!aberto}
-        className={`absolute left-0 top-full z-50 w-72 origin-top-left pt-1 transition-all duration-200 ease-out ${
+        className={`absolute left-0 top-full z-50 w-72 origin-top-left pt-1 transition-all duration-(--dur-normal) ease-out ${
           aberto ? 'translate-y-0 scale-100 opacity-100' : 'pointer-events-none -translate-y-1 scale-95 opacity-0'}`}>
         <div className="overflow-hidden rounded-2xl border border-separator bg-overlay shadow-2xl dark:border-white/10 dark:bg-black">
           <div className="border-b border-separator p-3 dark:border-white/10">
@@ -91,9 +91,9 @@ export default function MenuNavegacao({ itens, user, familia, isDark, onTema, on
                     className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-default">
                     <Icon size={18} className="text-accent" />
                     <span className="flex-1 text-left">{label}</span>
-                    <FiChevronDown size={14} className={`text-muted transition-transform duration-300 ${expandido ? 'rotate-180' : ''}`} />
+                    <FiChevronDown size={14} className={`text-muted transition-transform duration-(--dur-lenta) ${expandido ? 'rotate-180' : ''}`} />
                   </button>
-                  <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
+                  <div className={`grid transition-[grid-template-rows,opacity] duration-(--dur-lenta) ease-in-out ${
                     expandido ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} inert={!expandido}>
                     <div className="overflow-hidden">
                       <div className="ml-5 border-l border-separator pl-2 dark:border-white/10">

@@ -306,6 +306,14 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
   Ações por linha: editar (`POST /faturas/lancamentos/editar/:id`, campo não enviado fica como está; `idUsuario: ''` e
   `categoria: ''` tiram portador/categoria) e excluir (`POST /faturas/lancamentos/deletar/:id`). Ambas só com fatura aberta.
   Testado com PGlite (fatura: 60 cenários).
+- LANÇAR EM MASSA (2026-12-14): botão na tela de Faturas, SÓ PC e com fatura aberta. `componentes/LancamentoMassaModal.jsx` (grade
+  com input/select nativos) + `utils/planilhaLancamentos.js` (colar do Excel, importar `.xlsx`, "Baixar modelo"; libs
+  `read-excel-file` e `write-excel-file` carregadas sob demanda). Colunas: Data, Estabelecimento, Valor, Categoria, Pessoa,
+  Parcela, Status. O arquivo só preenche a grade. Back: `POST /faturas/lancamentos/cadastrar-lote` body
+  `{ idFatura, lancamentos[] }` (máx. 300, tudo ou nada, um INSERT com `json_to_recordset`). Testado com PGlite (rota, leitura
+  do Excel e conferência das linhas). NÃO testado no navegador nem contra o Neon.
+- MÁSCARAS (2026-12-14): `utils/mascaras.js`. Campo de dinheiro usa `{...campoDinheiro(setter)}` (digita pelos centavos) e envia com `semMilhar`
+  (o back só troca a vírgula). Data digitada na grade usa `mascaraData`; nos formulários é `type="date"` nativo.
 - Usuários (`/cadastros/usuarios`): família + lista (Table com custom cells; cards no celular), criar/editar
   (modal). Back: `GET /usuarios`, `POST /usuarios`, `POST /usuarios/editar/:id`.
   Regras: listar = qualquer membro; criar/editar = Admin ou is_master; só master edita master; não pode
@@ -330,6 +338,25 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
   só `cpf_mascarado` (`***.982.247-**`, `mascararCpf` em `utils/cpf.js`, `_ocultarCpf` no controller). O CPF inteiro só sai em
   `GET/POST /usuarios/minha-conta` (o próprio dono). Editar usuário: CPF vazio mantém o atual. Camada 2 (cifrar no banco, migration 008
   com `cpf_hash`) NÃO feita, depende de decidir se o CPF é necessário. CPF continua em texto no banco.
+- UX/MOVIMENTO, PACOTE 1 (2026-11-14, front; princípios da lista "19 princípios de UX e animação"):
+  - Tokens de movimento em `src/index.css`: `--dur-rapida` 150ms, `--dur-normal` 200ms, `--dur-lenta` 300ms, `--dur-destaque` 600ms e as curvas
+    `--ease-entrada`/`--ease-saida`. Em classes do Tailwind: `duration-(--dur-normal)`. Não usar `duration-300` solto (as 9 que existiam foram trocadas).
+  - Destaque de valor que mudou: `components/CardDestaque.jsx` (anel verde de 600 ms via classe `.card-destaque`). Usado na faixa de totais da
+    fatura (`ResumoFaturaFaixa`, recebe `chave={fatura.id}`): pisca só o total que mudou por ação do usuário (ex.: trocar status), NUNCA ao trocar
+    de fatura (a chave muda). LIMITAÇÃO: no celular o resumo fica na aba "Resumo", então não se vê o brilho ao editar na aba "Detalhes".
+  - Esqueletos: `components/Esqueletos.jsx` (`EsqueletoInicio`, `EsqueletoFatura`, `EsqueletoResumo`, `EsqueletoLista`) na PRIMEIRA carga do Início e de
+    Faturas, no lugar do spinner. Ao trocar cartão/mês, o conteúdo anterior fica esmaecido (opacity-60, sem clique, atraso de 150 ms para não piscar).
+  - Status da conferência (Início, `ResumoCards`): card com cor própria (verde/vermelho), ícone, texto grande e "Sobram/Faltam R$ X na reserva".
+    No celular sobe para o 2º lugar (classes `order-*`, só visual), no PC fica por último.
+  - Testado com jsdom + vite SSR (17 cenários, script descartado) e build. NÃO visto no navegador. Pacotes 2 e 3 da lista ainda não feitos.
+- BARRA INFERIOR QUE ENCOLHE (2026-11-14, front, celular): ao rolar para baixo a cápsula fica mais estreita (máx. 16rem), mais baixa (alvos de 40 px)
+  e sem o texto; ao rolar para cima volta ao normal (estilo Instagram). `components/Layout/BarraInferior.jsx` (visual, só transições de CSS com os tokens
+  `--dur-lenta`/`--ease-entrada`, interrompíveis no meio) e `hooks/useBarraCompacta.js` (direção da rolagem do `<main>`; só troca depois de 10 px na mesma
+  direção, ignora o elástico do iPhone, fica normal no topo e em página curta, volta ao normal ao trocar de rota ou tocar na barra). Mantém o texto para
+  leitor de tela (`aria-label`). O botão "+" de Faturas desce junto pela variável `--barra-altura-atual` (definida em `index.css` via `data-barra="compacta"`
+  na raiz do AppLayout); o respiro do conteúdo continua com `--barra-altura` fixo, senão a rolagem pularia. Sem animação com "reduzir movimento".
+  Testado com jsdom (23 cenários: direção, tremida, topo, elástico, rota, página curta, aparência nos dois estados) e build. NÃO visto no aparelho
+  e a fluidez (60 fps) não foi medida: depende do celular, o `backdrop-blur` da cápsula é o ponto mais pesado.
 - OLHINHO (2026-11-14, front): botão ao lado do tema esconde os valores em R$ das telas ("R$ ••••"). `context/PrivacidadeContext.jsx`,
   `moedaTela` em `utils/formatar.js` (as telas importam `moedaTela as moeda`). PDF e texto copiado (WhatsApp) usam a `moeda` real.
   Página nova que mostra R$ precisa chamar `usePrivacidade()` e usar `moedaTela`. Estado salvo em `localStorage` (`ocultarValores`).

@@ -5,9 +5,10 @@
 import { usePrivacidade } from '../../context/PrivacidadeContext';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Chip, Spinner, Tabs, toast, useOverlayState } from '@heroui/react';
-import { FiPlus, FiChevronsLeft } from 'react-icons/fi';
+import { Button, Chip, Tabs, toast, useOverlayState } from '@heroui/react';
+import { FiPlus, FiChevronsLeft, FiGrid } from 'react-icons/fi';
 import Seletor from '../../components/Seletor';
+import { EsqueletoFatura } from '../../components/Esqueletos';
 import useIsMobile from '../../hooks/useIsMobile';
 import { listarCartoesResumo } from '../../services/cartaoService';
 import { listarUsuarios } from '../../services/usuarioService';
@@ -24,6 +25,7 @@ import {
 } from '../../services/faturaService';
 import { proximaCompetencia, nomeCompetencia } from '../../utils/formatar';
 import { STATUS, statusDoBanco } from '../../utils/statusFatura';
+import { formatarDinheiro, semMilhar } from '../../utils/mascaras';
 import { calcular } from './componentes/calculos';
 import ConferenciaReserva from './componentes/ConferenciaReserva';
 import ResumoFaturaFaixa from './componentes/ResumoFaturaFaixa';
@@ -33,6 +35,7 @@ import LancamentoFormModal from './componentes/LancamentoFormModal';
 import ExcluirLancamentoModal from './componentes/ExcluirLancamentoModal';
 import ProximaFaturaModal from './componentes/ProximaFaturaModal';
 import RateioModal from './componentes/RateioModal';
+import LancamentoMassaModal from './componentes/LancamentoMassaModal';
 
 const CHAVE_CONFERENCIA = 'faturas:conferencia';
 
@@ -60,6 +63,7 @@ export default function Faturas() {
   const modalExcluir = useOverlayState();
   const modalProxima = useOverlayState();
   const modalRateio = useOverlayState();
+  const modalMassa = useOverlayState();
   const [lancamentoRateio, setLancamentoRateio] = useState(null); // compra aberta na tela do rateio
   const [lancamentoEditando, setLancamentoEditando] = useState(null); // null = criar novo
   const [lancamentoExcluindo, setLancamentoExcluindo] = useState(null);
@@ -111,7 +115,7 @@ export default function Faturas() {
     return buscarFatura(cartaoId, competenciaId)
       .then((resposta) => {
         setDados(resposta);
-        setSaldoTexto(String(resposta.fatura?.saldoReserva ?? 0).replace('.', ','));
+        setSaldoTexto(formatarDinheiro(resposta.fatura?.saldoReserva ?? 0));
       })
       .catch((e) => toast.danger(e.message))
       .finally(() => setCarregandoFatura(false));
@@ -122,14 +126,20 @@ export default function Faturas() {
   if (erro) {
     return <p className="rounded-xl border border-dashed border-separator p-10 text-center text-danger">{erro}</p>;
   }
+  // Primeira carga: título e a forma da tela (esqueleto) em vez de um spinner no vazio.
   if (!cartoes) {
-    return <div className="flex justify-center p-16"><Spinner /></div>;
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold">Faturas</h1>
+        <EsqueletoFatura celular={isMobile} />
+      </div>
+    );
   }
 
   // Dados da tela (vindos do banco)
   const fatura = dados?.fatura ?? null;
   const cartaoSelecionado = cartoes.find((cartao) => cartao.id === cartaoId);
-  const saldoNumero = Number(saldoTexto.replace(',', '.')) || 0;
+  const saldoNumero = Number(semMilhar(saldoTexto).replace(',', '.')) || 0;
 
   // Seletor de competência: só as faturas que existem, com o nome delas
   const opcoesCompetencia = faturasCartao.map((f) => ({
@@ -261,7 +271,7 @@ export default function Faturas() {
     />
   );
 
-  const faixa = fatura && <ResumoFaturaFaixa c={c} />;
+  const faixa = fatura && <ResumoFaturaFaixa c={c} chave={fatura.id} />;
 
   const lancamentosSecao = fatura && (
     <section className="space-y-3">
@@ -273,7 +283,7 @@ export default function Faturas() {
             aria-expanded={conferenciaAberta}
             onPress={alternarConferencia}
           >
-            <FiChevronsLeft size={18} className={`transition-transform duration-300 ${conferenciaAberta ? '' : 'rotate-180'}`} />
+            <FiChevronsLeft size={18} className={`transition-transform duration-(--dur-lenta) ${conferenciaAberta ? '' : 'rotate-180'}`} />
           </Button>
         )}
         <h2 className="text-lg font-semibold">Lançamentos ({lancamentos.length})</h2>
@@ -316,7 +326,7 @@ export default function Faturas() {
       </p>
     );
   } else if (carregandoFatura && !dados) {
-    corpo = <div className="flex justify-center p-16"><Spinner /></div>;
+    corpo = <EsqueletoFatura celular={isMobile} />;
   } else if (!fatura) {
     corpo = (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-separator p-10 text-center">
@@ -354,12 +364,12 @@ export default function Faturas() {
     // Recolher em 2 tempos: 1º a conferência sobe e some; 2º a coluna fecha e o grid cresce para a esquerda.
     // Abrir é o inverso: 1º a coluna abre; 2º a conferência desce e aparece. (o `delay` faz a sequência)
     corpo = (
-      <div className={`grid gap-y-5 transition-[grid-template-columns,column-gap] duration-300 ease-in-out lg:items-start ${
+      <div className={`grid gap-y-5 transition-[grid-template-columns,column-gap] duration-(--dur-lenta) ease-in-out lg:items-start ${
         conferenciaAberta
           ? 'delay-0 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-x-5'
           : 'delay-200 lg:grid-cols-[0rem_minmax(0,1fr)] lg:gap-x-0'}`}>
         <div className={`overflow-hidden lg:sticky lg:top-20 ${conferenciaAberta ? '' : 'max-lg:hidden'}`} inert={!conferenciaAberta}>
-          <div className={`transition-[opacity,translate] duration-300 ease-in-out lg:w-80 ${
+          <div className={`transition-[opacity,translate] duration-(--dur-lenta) ease-in-out lg:w-80 ${
             conferenciaAberta
               ? 'translate-y-0 opacity-100 delay-200'
               : 'delay-0 lg:-translate-y-8 lg:opacity-0'}`}>
@@ -415,6 +425,11 @@ export default function Faturas() {
             </Button>
           )}
           {fatura && !fatura.fechada && !isMobile && (
+            <Button variant="secondary" onPress={modalMassa.open}>
+              <FiGrid size={16} /> Lançar em massa
+            </Button>
+          )}
+          {fatura && !fatura.fechada && !isMobile && (
             <Button className="min-[420px]:col-span-2 sm:col-auto" variant="secondary" onPress={abrirNovoLancamento}>
               <FiPlus size={16} /> Lançar gasto
             </Button>
@@ -422,12 +437,19 @@ export default function Faturas() {
         </div>
       </div>
 
-      {corpo}
+      {/* Ao trocar cartão ou fatura, o conteúdo anterior fica esmaecido (e sem clique) até o novo chegar.
+          O atraso de 150 ms evita piscar quando a resposta é rápida. */}
+      <div
+        aria-busy={carregandoFatura}
+        className={`transition-opacity duration-(--dur-normal) ${carregandoFatura && dados ? 'pointer-events-none opacity-60 delay-150' : ''}`}
+      >
+        {corpo}
+      </div>
 
       {/* Celular: botão "+" flutuante para lançar gasto, acima da barra inferior (respeita a área segura do iPhone). */}
       {mostrarBotaoFlutuante && (
         <Button isIconOnly aria-label="Lançar gasto" onPress={abrirNovoLancamento}
-          className="fixed bottom-[calc(var(--barra-fundo)+var(--barra-altura)+0.75rem)] right-4 z-30 size-14 rounded-full shadow-lg">
+          className="fixed bottom-[calc(var(--barra-fundo)+var(--barra-altura-atual)+0.75rem)] right-4 z-30 size-14 rounded-full shadow-lg transition-[bottom] duration-(--dur-lenta) ease-(--ease-entrada)">
           <FiPlus size={26} />
         </Button>
       )}
@@ -443,6 +465,14 @@ export default function Faturas() {
             state={modalLancar}
             idFatura={fatura?.id}
             lancamento={lancamentoEditando}
+            usuarios={usuarios}
+            categorias={categorias}
+            onSalvo={carregarFatura}
+          />
+          <LancamentoMassaModal
+            state={modalMassa}
+            fatura={fatura}
+            lancamentos={lancamentos}
             usuarios={usuarios}
             categorias={categorias}
             onSalvo={carregarFatura}

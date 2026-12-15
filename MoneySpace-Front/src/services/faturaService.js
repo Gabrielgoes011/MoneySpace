@@ -63,6 +63,14 @@ export async function cadastrarLancamento(dados) {
     .catch(comMensagem);
 }
 
+// Vários gastos de uma vez: ou grava todos, ou nenhum.
+export async function cadastrarLancamentosEmLote(idFatura, lancamentos) {
+  return api
+    .post('/faturas/lancamentos/cadastrar-lote', { idFatura, lancamentos })
+    .then((r) => r.data.data)
+    .catch(comMensagem);
+}
+
 // Edita o lançamento. Campo não enviado fica como está; idUsuario '' tira o portador; categoria '' tira a categoria.
 export async function editarLancamento(idLancamento, dados) {
   return api

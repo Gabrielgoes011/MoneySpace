@@ -15,7 +15,8 @@
 
 import httpResponse from '../../utils/httpResponse.js';
 import pgErrorHandler, { CODIGO_UNIQUE_VIOLATION } from '../../utils/pgErrorHandler.js';
-import { buscarUsuarioPorIdRepository } from '../cadastros/usuario/cadUsuario.Repositories.js';
+import { buscarUsuarioPorIdRepository, listarUsuariosRepository } from '../cadastros/usuario/cadUsuario.Repositories.js';
+import { listarCategoriasRepository } from '../cadastros/categoria/cadCategoria.Repositories.js';
 import {
   buscarCartaoParaFaturaRepository,
   listarFaturasCartaoRepository,
@@ -28,6 +29,7 @@ import {
   abrirFaturaRepository,
   buscarCategoriaRepository,
   criarLancamentoRepository,
+  criarLancamentosRepository,
   buscarLancamentoComFaturaRepository,
   alterarStatusLancamentoRepository,
   atualizarLancamentoRepository,
@@ -45,6 +47,7 @@ const NOMES_DOS_MESES = [
 ];
 const STATUS_LANCAMENTO_VALIDOS = ['pendente', 'na hora', 'no fechamento', 'nao aplicavel'];
 const CODIGO_FK_VIOLADA = '23503';
+const MAXIMO_LANCAMENTOS_LOTE = 300;
 
 // (validação de data real fica em cadastrarLancamento, logo abaixo)
 //#endregion
@@ -402,6 +405,125 @@ async function cadastrarLancamento(req, res) {
 }
 //#endregion
 
+//#region => lançar vários gastos de uma vez
+//body: { idFatura, lancamentos: [{ dataCompra, estabelecimento, valor, idUsuario?, categoria?, parcela?, statusTransacao? }] }
+//ou grava tudo, ou não grava nada: a primeira linha com erro recusa o lote inteiro
+async function cadastrarLancamentosEmLote(req, res) {
+  try {
+    //1º passo: recebe os dados do body
+    const dados = {
+      idFatura: req.body.idFatura,
+      lancamentos: req.body.lancamentos
+    };
+
+    //2º passo: valida a fatura informada e o tamanho do lote
+    const idFatura = String(dados.idFatura ?? '').trim();
+
+    if (!REGEX_UUID.test(idFatura)) {
+      return httpResponse.validationError(res, 'Fatura inválida.');
+    }
+    if (!Array.isArray(dados.lancamentos) || dados.lancamentos.length === 0) {
+      return httpResponse.validationError(res, 'Informe ao menos um gasto.');
+    }
+    if (dados.lancamentos.length > MAXIMO_LANCAMENTOS_LOTE) {
+      return httpResponse.validationError(res, `Envie no máximo ${MAXIMO_LANCAMENTOS_LOTE} gastos por vez.`);
+    }
+
+    //3º passo: a fatura precisa existir e estar aberta
+    const faturaEncontrada = await buscarFaturaPorIdRepository(req.db, idFatura);
+
+    if (!faturaEncontrada) {
+      return httpResponse.notFound(res, 'Fatura não encontrada.');
+    }
+    if (faturaEncontrada.status_fat === 'FECHADA') {
+      return httpResponse.conflict(res, 'Esta fatura está fechada e não aceita novos lançamentos.');
+    }
+
+    //4º passo: carrega categorias e membros uma vez só (evita uma consulta por linha)
+    const categorias = await listarCategoriasRepository(req.db, 'categoria');
+    const usuarios = await listarUsuariosRepository(req.db);
+
+    //5º passo: valida e normaliza linha por linha
+    const lancamentosValidados = [];
+
+    for (const [indice, linha] of dados.lancamentos.entries()) {
+      const prefixo = `Linha ${indice + 1}:`;
+      const dataCompra = String(linha?.dataCompra ?? '').trim();
+      const estabelecimento = String(linha?.estabelecimento ?? '').trim().replace(/\s+/g, ' ');
+      const valorNumero = Number(String(linha?.valor ?? '').replace(',', '.'));
+      const parcela = String(linha?.parcela ?? '').trim() || '-';
+      const statusTransacao = String(linha?.statusTransacao ?? 'pendente').trim();
+      const categoriaInformada = String(linha?.categoria ?? '').trim();
+      const idUsuarioInformado = String(linha?.idUsuario ?? '').trim();
+
+      //a data precisa existir de verdade
+      const dataCalendario = new Date(`${dataCompra}T00:00:00Z`);
+      const dataEhReal = !Number.isNaN(dataCalendario.getTime()) && dataCalendario.toISOString().slice(0, 10) === dataCompra;
+      if (!REGEX_DATA_ISO.test(dataCompra) || !dataEhReal) {
+        return httpResponse.validationError(res, `${prefixo} data da compra inválida.`);
+      }
+      if (estabelecimento.length < 2 || estabelecimento.length > 255) {
+        return httpResponse.validationError(res, `${prefixo} informe o estabelecimento (entre 2 e 255 caracteres).`);
+      }
+      if (!Number.isFinite(valorNumero) || valorNumero <= 0) {
+        return httpResponse.validationError(res, `${prefixo} o valor deve ser maior que zero.`);
+      }
+      if (parcela.length > 20) {
+        return httpResponse.validationError(res, `${prefixo} a parcela deve ter no máximo 20 caracteres.`);
+      }
+      if (!STATUS_LANCAMENTO_VALIDOS.includes(statusTransacao)) {
+        return httpResponse.validationError(res, `${prefixo} status inválido.`);
+      }
+
+      //categoria, se informada, precisa estar cadastrada (grava o valor exato do cadastro)
+      let categoriaGravada = null;
+      if (categoriaInformada !== '') {
+        const categoriaEncontrada = categorias.find((categoria) => categoria.valor.trim().toUpperCase() === categoriaInformada.toUpperCase());
+        if (!categoriaEncontrada) {
+          return httpResponse.validationError(res, `${prefixo} a categoria informada não está cadastrada.`);
+        }
+        categoriaGravada = categoriaEncontrada.valor;
+      }
+
+      //portador, se informado, precisa ser da família (grava o nome)
+      let portadorGravado = null;
+      if (idUsuarioInformado !== '') {
+        const usuarioEncontrado = usuarios.find((usuario) => usuario.id === idUsuarioInformado);
+        if (!usuarioEncontrado) {
+          return httpResponse.validationError(res, `${prefixo} o portador informado não pertence a esta família.`);
+        }
+        portadorGravado = usuarioEncontrado.nome;
+      }
+
+      lancamentosValidados.push({
+        dt_compra: dataCompra,
+        estabelecimento,
+        portador: portadorGravado,
+        valor: valorNumero,
+        parcela,
+        categoria: categoriaGravada,
+        status_transacao: statusTransacao
+      });
+    }
+
+    //6º passo: grava todos numa consulta só
+    const quantidade = await criarLancamentosRepository(req.db, idFatura, lancamentosValidados, req.user.nome);
+
+    return httpResponse.success(res, 'Lançamentos cadastrados com sucesso!', { quantidade }, 201);
+
+  } catch (error) {
+    console.error('Erro ao cadastrar lançamentos em lote na etapa do controller:', error);
+
+    //fatura apagada no meio do caminho (FK) -> 409
+    if (error.code === CODIGO_FK_VIOLADA) {
+      return httpResponse.conflict(res, 'A fatura informada não existe mais.');
+    }
+    const secureMessage = pgErrorHandler(error, 'Erro ao cadastrar os lançamentos.');
+    return httpResponse.error(res, secureMessage);
+  }
+}
+//#endregion
+
 //#region => alterar status de um lançamento
 //params: :id do lançamento; body: { statusTransacao }
 async function alterarStatusLancamento(req, res) {
@@ -716,6 +838,7 @@ export {
   definirSaldoFatura,
   fecharFatura,
   cadastrarLancamento,
+  cadastrarLancamentosEmLote,
   alterarStatusLancamento
 }
 //#endregion

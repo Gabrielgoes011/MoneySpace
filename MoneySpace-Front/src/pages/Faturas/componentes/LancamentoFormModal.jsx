@@ -5,6 +5,7 @@ import Seletor from '../../../components/Seletor';
 import { cadastrarLancamento, editarLancamento } from '../../../services/faturaService';
 import { STATUS } from '../../../utils/statusFatura';
 import { properCase } from '../../../utils/formatar';
+import { campoDinheiro, formatarDinheiro, semMilhar } from '../../../utils/mascaras';
 
 const SEM_VALOR = 'nenhum';
 
@@ -40,7 +41,7 @@ function valoresIniciais(lancamento, usuarios, categorias) {
   return {
     dataCompra: lancamento.data,
     estabelecimento: lancamento.estabelecimento,
-    valor: String(lancamento.valor).replace('.', ','),
+    valor: formatarDinheiro(lancamento.valor),
     idUsuario: usuario?.id ?? SEM_VALOR,
     categoria: categoriaCadastrada?.valor ?? SEM_VALOR,
     parcela: lancamento.parcela ?? '-',
@@ -65,7 +66,7 @@ function Formulario({ state, idFatura, lancamento, usuarios, categorias, onSalvo
       ? editarLancamento(lancamento.id, {
           dataCompra: f.dataCompra,
           estabelecimento: f.estabelecimento,
-          valor: f.valor,
+          valor: semMilhar(f.valor),
           idUsuario: f.idUsuario === SEM_VALOR ? '' : f.idUsuario,
           categoria: f.categoria === SEM_VALOR ? '' : f.categoria,
           parcela: f.parcela,
@@ -76,7 +77,7 @@ function Formulario({ state, idFatura, lancamento, usuarios, categorias, onSalvo
           idFatura,
           dataCompra: f.dataCompra,
           estabelecimento: f.estabelecimento,
-          valor: f.valor,
+          valor: semMilhar(f.valor),
           idUsuario: f.idUsuario === SEM_VALOR ? undefined : f.idUsuario,
           categoria: f.categoria === SEM_VALOR ? undefined : f.categoria,
           parcela: f.parcela,
@@ -111,7 +112,7 @@ function Formulario({ state, idFatura, lancamento, usuarios, categorias, onSalvo
       <Modal.Body className="space-y-3 p-1">
         <div className="grid grid-cols-2 gap-3">
           <Campo rotulo="Data da compra" type="date" value={f.dataCompra} onChange={set('dataCompra')} required />
-          <Campo rotulo="Valor (R$)" inputMode="decimal" value={f.valor} onChange={set('valor')} placeholder="0,00" required />
+          <Campo rotulo="Valor (R$)" value={f.valor} {...campoDinheiro((valor) => setF((x) => ({ ...x, valor })))} placeholder="0,00" required />
         </div>
         <Campo rotulo="Estabelecimento" value={f.estabelecimento} onChange={set('estabelecimento')} placeholder="Ex.: Mercado X" required />
 

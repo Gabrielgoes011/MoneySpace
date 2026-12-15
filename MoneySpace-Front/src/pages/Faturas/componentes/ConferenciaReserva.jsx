@@ -1,6 +1,7 @@
 import { Card, InputGroup, Button, Chip } from '@heroui/react';
 import { FiLock, FiUnlock } from 'react-icons/fi';
 import { moedaTela as moeda } from '../../../utils/formatar';
+import { campoDinheiro } from '../../../utils/mascaras';
 import { usePrivacidade } from '../../../context/PrivacidadeContext';
 
 const Linha = ({ rotulo, valor, forte }) => (
@@ -34,9 +35,8 @@ export default function ConferenciaReserva({ c, saldo, onSaldo, onSalvarSaldo, f
               id="saldo-reserva"
               type={ocultar ? 'password' : 'text'}
               autoComplete="off"
-              inputMode="decimal"
               value={String(saldo)}
-              onChange={(e) => onSaldo(e.target.value)}
+              {...campoDinheiro(onSaldo)}
               onBlur={() => onSalvarSaldo?.()}
             />
           </InputGroup>
