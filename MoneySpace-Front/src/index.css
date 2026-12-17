@@ -42,6 +42,22 @@ body {
   --barra-altura-atual: 3.25rem;
 }
 
+/* Botão "+" de Faturas: ao rolar para baixo ele some junto com a barra que encolhe (estava tampando os
+   valores da tela) e volta ao rolar para cima. Sem clique enquanto escondido. */
+.fab-lancar {
+  transition: bottom var(--dur-lenta) var(--ease-entrada), transform var(--dur-lenta) var(--ease-entrada),
+    opacity var(--dur-normal) ease;
+}
+[data-barra="compacta"] .fab-lancar {
+  transform: scale(0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* menos movimento: só esmaece, sem encolher */
+  [data-barra="compacta"] .fab-lancar { transform: none; }
+}
+
 /* Quem pediu menos movimento no aparelho (iPhone: Ajustes > Acessibilidade > Movimento > Reduzir Movimento):
    a barra continua mudando de tamanho NO LUGAR, só que mais rápido. Não tira a animação, porque mudar de tamanho
    no lugar não é deslocamento pela tela, que é o que essa opção existe para evitar. */

@@ -449,7 +449,7 @@ export default function Faturas() {
       {/* Celular: botão "+" flutuante para lançar gasto, acima da barra inferior (respeita a área segura do iPhone). */}
       {mostrarBotaoFlutuante && (
         <Button isIconOnly aria-label="Lançar gasto" onPress={abrirNovoLancamento}
-          className="fixed bottom-[calc(var(--barra-fundo)+var(--barra-altura-atual)+0.75rem)] right-4 z-30 size-14 rounded-full shadow-lg transition-[bottom] duration-(--dur-lenta) ease-(--ease-entrada)">
+          className="fab-lancar fixed bottom-[calc(var(--barra-fundo)+var(--barra-altura-atual)+0.75rem)] right-4 z-30 size-14 rounded-full shadow-lg">
           <FiPlus size={26} />
         </Button>
       )}
