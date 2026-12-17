@@ -42,9 +42,11 @@ body {
   --barra-altura-atual: 3.25rem;
 }
 
-/* Quem pediu menos movimento no aparelho: a barra troca de tamanho sem animar */
+/* Quem pediu menos movimento no aparelho (iPhone: Ajustes > Acessibilidade > Movimento > Reduzir Movimento):
+   a barra continua mudando de tamanho NO LUGAR, só que mais rápido. Não tira a animação, porque mudar de tamanho
+   no lugar não é deslocamento pela tela, que é o que essa opção existe para evitar. */
 @media (prefers-reduced-motion: reduce) {
-  .barra-nav, .barra-nav * { transition-duration: 0.01ms !important; }
+  .barra-nav, .barra-nav * { transition-duration: var(--dur-normal) !important; }
 }
 /* ── Cor da marca: verde estilo Spotify ───────────────────────── */
 :root, [data-theme="light"] {
@@ -83,8 +85,14 @@ body {
 .card-destaque {
   animation: card-destaque var(--dur-destaque) var(--ease-entrada) both;
 }
+/* menos movimento: o anel aparece e some, sem o leve zoom */
+@keyframes card-destaque-suave {
+  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent); }
+  35%  { box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 40%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .card-destaque { animation: none; }
+  .card-destaque { animation-name: card-destaque-suave; }
 }
 
 /* ── Modal que sobe de baixo até o meio da tela (celular) ─────────────────
@@ -107,10 +115,21 @@ body {
     animation: modal-sobe-saida var(--dur-normal) var(--ease-saida) both;
   }
 }
-/* Quem pediu menos movimento no aparelho: sem deslizar, só aparece e some */
+/* Quem pediu menos movimento no aparelho: em vez de deslizar, o modal esmaece (aparece e some suave).
+   É o que o próprio iOS faz nesse modo. Antes ficava sem animação nenhuma e parecia travado. */
+@keyframes modal-esmaece-entrada {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modal-esmaece-saida {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
-  .modal__container.modal-sobe[data-entering="true"],
+  .modal__container.modal-sobe[data-entering="true"] {
+    animation: modal-esmaece-entrada var(--dur-normal) ease-out both;
+  }
   .modal__container.modal-sobe[data-exiting="true"] {
-    animation: none;
+    animation: modal-esmaece-saida var(--dur-rapida) ease-in both;
   }
 }

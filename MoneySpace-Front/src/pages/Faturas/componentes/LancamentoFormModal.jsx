@@ -5,7 +5,7 @@ import Seletor from '../../../components/Seletor';
 import { cadastrarLancamento, editarLancamento } from '../../../services/faturaService';
 import { STATUS } from '../../../utils/statusFatura';
 import { properCase } from '../../../utils/formatar';
-import { campoDinheiro, formatarDinheiro, semMilhar } from '../../../utils/mascaras';
+import { campoDinheiro, campoNome, formatarDinheiro, semMilhar } from '../../../utils/mascaras';
 
 const SEM_VALOR = 'nenhum';
 
@@ -114,7 +114,8 @@ function Formulario({ state, idFatura, lancamento, usuarios, categorias, onSalvo
           <Campo rotulo="Data da compra" type="date" value={f.dataCompra} onChange={set('dataCompra')} required />
           <Campo rotulo="Valor (R$)" value={f.valor} {...campoDinheiro((valor) => setF((x) => ({ ...x, valor })))} placeholder="0,00" required />
         </div>
-        <Campo rotulo="Estabelecimento" value={f.estabelecimento} onChange={set('estabelecimento')} placeholder="Ex.: Mercado X" required />
+        <Campo rotulo="Estabelecimento" value={f.estabelecimento} placeholder="Ex.: Mercado X" required
+            {...campoNome((estabelecimento) => setF((x) => ({ ...x, estabelecimento })))} />
 
         <div className="grid grid-cols-2 gap-3">
           <div>

@@ -1,4 +1,5 @@
 // Configuração do Vite (o "compilador" do projeto).
+import http from 'http';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -17,6 +18,10 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:3000',
         changeOrigin: true,
+        // Uma conexão nova por chamada. Sem isso o proxy reaproveita uma conexão que o
+        // back já fechou por ficar parada (o Node fecha depois de 5 s) e a chamada cai
+        // com "ECONNRESET". Só afeta o desenvolvimento.
+        agent: new http.Agent({ keepAlive: false }),
       },
     },
   },

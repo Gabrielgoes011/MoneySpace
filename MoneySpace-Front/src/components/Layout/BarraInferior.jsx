@@ -19,8 +19,11 @@ export default function BarraInferior({ itens, compacta, aoTocar }) {
     <nav
       aria-label="Navegação principal"
       onClick={aoTocar}
-      className={`barra-nav fixed bottom-(--barra-fundo) left-1/2 z-40 flex -translate-x-1/2 items-center justify-around gap-1 rounded-full border border-separator bg-background/80 shadow-lg backdrop-blur-xl transition-[width,padding] ${MOVIMENTO} ${
-        compacta ? 'w-[min(16rem,calc(100%-1.5rem))] p-1' : 'w-[calc(100%-1.5rem)] p-1.5'}`}
+      // Largura: a `width` fica sempre igual e o que anima é o `max-width`, entre dois valores que o navegador
+      // converte em pixels (vw e rem). O Safari do iPhone NÃO anima a troca entre `calc(100% - …)` e `min(…)`:
+      // só pulava para o tamanho final. Com max-width em pixels ele desliza igual ao Chrome.
+      className={`barra-nav fixed bottom-(--barra-fundo) left-1/2 z-40 flex w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-around gap-1 rounded-full border border-separator bg-background/80 shadow-lg backdrop-blur-xl transition-[max-width,padding] ${MOVIMENTO} ${
+        compacta ? 'max-w-[16rem] p-1' : 'max-w-[calc(100vw-1.5rem)] p-1.5'}`}
     >
       {itens.map(({ to, label, icon: Icon }) => (
         <NavLink

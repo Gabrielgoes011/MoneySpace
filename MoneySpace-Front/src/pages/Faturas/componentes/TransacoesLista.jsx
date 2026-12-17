@@ -3,13 +3,32 @@
 // separados por ";" (ex.: "Portador: Gabriel; Categoria: mercado; posto").
 // No desktop cada título de coluna abre um menu: filtrar (grava "Coluna: valor" na pesquisa) e ordenar.
 // No celular a ordenação é um select. Status e categoria são editáveis na linha.
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Table, Card, Chip, Select, ListBox, Pagination, Button, SearchField, Popover, Input } from '@heroui/react';
 import { FiEdit2, FiTrash2, FiChevronDown, FiArrowUp, FiArrowDown, FiFilter, FiX, FiUsers } from 'react-icons/fi';
 import { STATUS } from '../../../utils/statusFatura';
 import { moeda, moedaTela, dataCurta, properCase } from '../../../utils/formatar';
 import useIsMobile from '../../../hooks/useIsMobile';
 import Seletor from '../../../components/Seletor';
+
+// '2026-12-14' -> 'sex., 14/12' (a data vem sem horário; UTC evita cair no dia anterior pelo fuso)
+const formatoDiaSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' });
+const rotuloDia = (iso) => `${formatoDiaSemana.format(new Date(`${iso}T00:00:00Z`))} ${dataCurta(iso)}`;
+
+// Separador entre os dias na lista do celular: data à esquerda, linha fina no meio, total do dia à direita.
+function SeparadorDia({ data, resumo, primeiro }) {
+  return (
+    <div className={`flex items-center gap-3 px-1 ${primeiro ? '' : 'pt-2'}`}>
+      <span className="text-xs font-semibold capitalize text-foreground">{rotuloDia(data)}</span>
+      <span className="h-px flex-1 bg-separator" aria-hidden="true" />
+      {resumo && (
+        <span className="text-xs tabular-nums text-muted">
+          {moedaTela(resumo.total)} · {resumo.quantidade} {resumo.quantidade === 1 ? 'gasto' : 'gastos'}
+        </span>
+      )}
+    </div>
+  );
+}
 
 const OPCOES_POR_PAGINA = [10, 25, 50, 100, 200].map((n) => ({ id: String(n), nome: `${n} por página` }));
 const SEM_CATEGORIA = 'nenhum';
@@ -353,6 +372,18 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
   const atual = Math.min(pagina, totalPaginas);
   const inicio = (atual - 1) * porPagina;
   const itens = ordenadas.slice(inicio, inicio + porPagina);
+
+  // Celular: separador por dia ("sex., 14/12 ─── R$ 697,60 · 3"). Só nas ordens por data ou por lançamento,
+  // onde os gastos do mesmo dia ficam juntos (por valor ou nome viraria um separador por card).
+  // O total e a quantidade do dia contam TODOS os gastos filtrados daquele dia, não só os desta página.
+  const agruparPorDia = ordem.column === 'data' || ordem.column === 'lancamento';
+  const totaisPorDia = new Map();
+  if (agruparPorDia) {
+    ordenadas.forEach((tr) => {
+      const dia = totaisPorDia.get(tr.data) ?? { total: 0, quantidade: 0 };
+      totaisPorDia.set(tr.data, { total: dia.total + tr.valor, quantidade: dia.quantidade + 1 });
+    });
+  }
   const temFiltro = termos.length > 0;
 
   // Valor atual do filtro de cada coluna (para abrir o menu já preenchido).
@@ -397,15 +428,21 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
         {/* A pesquisa fica presa embaixo do topo enquanto a lista rola (o <main> do celular é quem rola). */}
         <div className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 py-2 backdrop-blur">{campoPesquisa}</div>
         {seletorOrdem}
-        {itens.length === 0 ? vazio : itens.map((tr) => (
-          <Card key={tr.id} className={`gap-2 p-3 ${tr.rateado ? 'border border-accent/40 bg-accent/5' : ''}`}>
+        {itens.length === 0 ? vazio : itens.map((tr, posicao) => (
+          <Fragment key={tr.id}>
+          {/* separador do dia: aparece quando a data muda em relação ao card anterior */}
+          {agruparPorDia && (posicao === 0 || itens[posicao - 1].data !== tr.data) && (
+            <SeparadorDia data={tr.data} resumo={totaisPorDia.get(tr.data)} primeiro={posicao === 0} />
+          )}
+          <Card className={`gap-2 p-3 ${tr.rateado ? 'border border-accent/40 bg-accent/5' : ''}`}>
             <Card.Content className="gap-2">
               {/* 1ª linha: à esquerda nome (até 2 linhas) e data, portador, parcela e divisão; à direita valor e, embaixo dele, editar e excluir. */}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="line-clamp-2 break-words text-sm font-medium">{tr.estabelecimento}</p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                    <span>{dataCurta(tr.data)} · {tr.portador.split(' ')[0]}</span>
+                    {/* com separador por dia a data já está no topo do grupo: o card mostra só o portador */}
+                    <span>{agruparPorDia ? tr.portador.split(' ')[0] : `${dataCurta(tr.data)} · ${tr.portador.split(' ')[0]}`}</span>
                     {tr.parcela && tr.parcela !== '-' && <Chip size="sm" variant="soft">{tr.parcela}</Chip>}
                     {tr.rateado && <MarcaRateio tr={tr} onRateio={onRateio} grande />}
                   </div>
@@ -424,6 +461,7 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
               </div>
             </Card.Content>
           </Card>
+          </Fragment>
         ))}
         {rodape}
       </div>
