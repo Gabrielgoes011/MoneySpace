@@ -6,6 +6,7 @@
 import './src/config/env.js'; // precisa vir ANTES de qualquer uso de process.env
 import { verificarConexaoBanco } from './src/config/configDb.js';
 import app from './src/modules/app.js';
+import { iniciarAgendadorLembretes } from './src/modules/lembrete/lembrete.agendador.js';
 
 // Porta: 8080 em produção (a Discloud faz proxy externo para essa porta).
 // Host 0.0.0.0 para aceitar conexões de fora do container.
@@ -40,6 +41,12 @@ app.listen(PORT, HOST, () => {
     }
   } else {
     linhas.push(`❌ Banco de dados sem conexão (${statusBanco.motivo})`);
+  }
+  //lembretes: o agendador só liga com as chaves VAPID no .env
+  if (iniciarAgendadorLembretes()) {
+    linhas.push('🔔 Lembretes por notificação ligados');
+  } else {
+    linhas.push('🔕 Lembretes por notificação desligados (sem chaves VAPID)');
   }
 
   linhas.push('============================================', '');

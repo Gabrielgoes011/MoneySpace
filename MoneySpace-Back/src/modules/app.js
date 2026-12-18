@@ -23,6 +23,7 @@ import dashboardRoutes from './dashboard/dashboard.routes.js';
 import faturaRoutes from './fatura/fatura.routes.js';
 import relatoriosRoutes from './relatorios/relatorios.routes.js';
 import rateioRoutes from './rateio/rateio.routes.js';
+import lembreteRoutes from './lembrete/lembrete.routes.js';
 
 import httpResponse from '../utils/httpResponse.js';
 
@@ -92,6 +93,7 @@ app.use('/api', dashboardRoutes);
 app.use('/api', faturaRoutes);
 app.use('/api', relatoriosRoutes);
 app.use('/api', rateioRoutes);
+app.use('/api', lembreteRoutes);
 
 // Ping da API (confirma que o backend respondeu).
 app.get('/api', (req, res) =>

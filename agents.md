@@ -153,12 +153,13 @@ MoneySpace-Back/
   src/modules/fatura/                     fatura.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /faturas, GET /faturas/listar, POST /faturas/cadastrar, /saldo/:id, /fechar/:id, /abrir/:id, /lancamentos/cadastrar, /lancamentos/editar/:id, /lancamentos/deletar/:id, /lancamentos/status/:id)
   src/modules/relatorios/                 relatorios.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /relatorios/fatura, /relatorios/semanal, /relatorios/pendencias ?faturaId=)
   src/modules/rateio/                     rateio.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /rateio?lancamentoId=, POST /rateio/partes/{cadastrar,editar/:id,deletar/:id,pagar/:id,absorver/:id}, POST /rateio/pagamentos/deletar/:id)
-  src/utils/{httpResponse,pgErrorHandler,crypto,cpf}.js
+  src/modules/lembrete/                   lembrete.{controller,Repositories,routes,agendador}.js (IMPLEMENTADO: GET /lembretes, POST /lembretes/{configurar,inscrever,cancelar,testar})
+  src/utils/{httpResponse,pgErrorHandler,crypto,cpf,webPush}.js
 MoneySpace-Front/
   index.html (meta iOS/PWA) · public/{manifest.webmanifest,sw.js,icons/*}
   src/App.jsx                             providers (Auth, Theme) + rotas
   src/context/                            AuthContext, ThemeContext
-  src/services/{api,usuarioService,faturaService}.js
+  src/services/{api,usuarioService,faturaService,lembreteService}.js · src/utils/pushNavegador.js (push neste aparelho)
   src/hooks/useIsMobile.js · src/utils/formatar.js (moeda, %, data, cpfMascara, dataHora, iniciais, gerarCompetencias)
   src/utils/statusFatura.js               STATUS (chave da tela <-> valor do banco: 'na_hora' <-> 'na hora')
   src/components/Seletor.jsx              Select {id,nome}
@@ -167,7 +168,7 @@ MoneySpace-Front/
 ```
 Rotas do front: `/login` · `/dashboard` (padrão) · `/faturas` · `/cadastros` (hub) ·
 `/cadastros/usuarios` · `/cadastros/familias` (só master) · `/cadastros/contas` e `/cadastros/categorias` (EmBreve) · `/perfil`.
-Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/*`, `/familias`, `/usuarios`, `/categorias`, `/cartoes`, `/dashboard`, health.
+Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/*`, `/familias`, `/usuarios`, `/categorias`, `/cartoes`, `/dashboard`, `/lembretes`, health.
 
 ## ESTADO
 - Login/2FA/logout: funcionando. NÃO existe desativar usuário (colunas `ativo`/`ultimo_acesso` não existem no Neon; decisão do Gabriel: por enquanto não quer).
@@ -320,9 +321,13 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
   rebaixar a si mesmo; CPF validado (dígitos) e gravado só com números; senha bcrypt, mín. 6;
   e-mail/CPF duplicado -> 409. Resposta do GET: `{ familia, usuarios, pode_editar }`.
 - MINHA CONTA (`/perfil`, 2026-11-14; link "Minha conta" no bloco do usuário do menu do topo). Tela `pages/Conta/Conta.jsx`
-  com 3 blocos, todos do PRÓPRIO usuário (qualquer membro):
+  com 4 blocos, todos do PRÓPRIO usuário (qualquer membro). LAYOUT (2026-11-15): PC (`lg`) em 2 colunas, `max-w-6xl`: esquerda =
+  Dados pessoais e, embaixo, Senha e 2FA lado a lado; direita = Lembretes (ver LEMBRETES). Celular = 1 coluna.
   - Dados pessoais: `GET /usuarios/minha-conta` -> `{ usuario }`; `POST /usuarios/minha-conta` body `{ nome, email, cpf }`
     (nome mín. 2, e-mail válido, CPF válido gravado só com números, e-mail/CPF de outro membro -> 409). Perfil (role) não muda.
+    CPF NA TELA (2026-11-15, `componentes/DadosPessoais.jsx`): sempre abre escondido (`•••.•••.•••-••`, somente leitura, o número não
+    vai para o DOM); o olhinho mostra formatado e libera a edição; salvar esconde de novo. Testado com jsdom (5 cenários).
+    O back ainda manda o CPF inteiro nesta rota (visível no F12). Opção em aberto: mandar só o mascarado e buscar o inteiro ao clicar no olhinho.
   - Senha: `POST /usuarios/trocar-senha` body `{ senhaAtual, senhaNova }`. Nova com mín. 8 (mais que os 6 do cadastro),
     diferente da atual. Senha atual errada -> 400 (NÃO 401: o front derruba a sessão com 401). Rate limit = loginLimiter.
   - 2FA: `/2fa/iniciar` (QR), `/2fa/confirmar` (liga), `/2fa/desativar` body `{ codigo }`. DESATIVAR EXIGE o código TOTP
@@ -393,6 +398,36 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
   `POST /categorias` body `{ valor }` (só is_master; valor trim + espaços colapsados + minúsculo; `ordem` = MAX+1;
   duplicata -> 409). Front: `pages/Categorias`, `services/categoriaService.js`. SEM editar/excluir (ver DÍVIDAS).
 - PWA: manifest + service worker (só em produção; nunca cacheia `/api`) + ícones verdes (rascunho).
+  `sw.js` (cache `moneyspace-v2`) também trata `push` (sempre mostra a notificação) e `notificationclick` (abre a `url` do push, só do próprio app).
+- LEMBRETES (2026-11-15, back autorizado pelo Gabriel): notificação push para lembrar de lançar os gastos, por USUÁRIO.
+  EXIGE `db/migrations/migration-009-lembretes.sql` (também em `script.sql`, seção 4.3) aplicada no Neon como dono (aplicação NÃO confirmada).
+  STATUS (2026-11-15): chaves VAPID geradas e colocadas no `.env.development` pelo Gabriel. FALTA: confirmar a migration 009 no Neon,
+  testar no navegador (`http://localhost:3000/perfil` com o build), colocar as 3 variáveis no painel da Discloud e fazer o deploy.
+  - Tabelas: `lembrete_config` (1 por usuário: `ativo` + `horario_manha/almoco/tarde/noite` TIME, NULL = horário desligado, até 23:29),
+    `push_inscricao` (aparelhos: endpoint + chaves, único por usuário e endpoint), `lembrete_envio` (o que já saiu no dia, SEM grant: só as funções).
+  - Agendador (`lembrete.agendador.js`, iniciado no `server.js` depois do listen): a cada minuto chama `fn_lembrete_reservar_envios()`
+    (SECURITY DEFINER), que usa o relógio do BANCO em America/Sao_Paulo (o do container pode estar fora de hora). Cada horário vale
+    20 min depois da hora marcada e sai no máximo 1x por dia (reserva antes de devolver, então reiniciar não repete). 404/410 do serviço
+    de push = aparelho morto, apagado por `fn_push_remover(endpoint)`. Mensagens por período ficam em `MENSAGENS_LEMBRETE`.
+    O agendador é a única exceção ao "controller + repository": não é rota, só chama o repository com o `pool`.
+  - Chaves VAPID no `.env` e no painel da Discloud: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (gerar 1x com
+    `npx web-push generate-vapid-keys` em `MoneySpace-Back`). Sem elas o app sobe e o banner mostra "Lembretes desligados".
+    Usar o MESMO par em dev e produção: os dois servidores disputam a mesma reserva no banco, e trocar o par invalida os aparelhos.
+  - Rotas (qualquer membro, só o próprio usuário): `GET /lembretes` -> `{ config, pushDisponivel, chavePublica, aparelhos[] }` (sem endpoint);
+    `POST /lembretes/configurar` body `{ ativo, horarioManha, horarioAlmoco, horarioTarde, horarioNoite }` (HH:MM < 23:30, sem repetidos,
+    ligado exige 1 horário); `POST /lembretes/inscrever` body `{ endpoint, chaveP256dh, chaveAuth, aparelho }` (endpoint só https de
+    fcm.googleapis.com, push.services.mozilla.com, notify.windows.com e push.apple.com, para o back não chamar outro endereço);
+    `POST /lembretes/cancelar` body `{ endpoint }`; `POST /lembretes/testar` (limite `testePushLimiter`: 5 a cada 10 min por IP).
+    Master dentro de outra família recebe 409 (o lembrete é da família dele); o `api.js` não manda `X-Familia-Ativa` em `/lembretes`.
+  - Front: card "Lembretes de lançamento" em `/perfil` (`pages/Conta/componentes/Lembretes.jsx`, `services/lembreteService.js`,
+    `utils/pushNavegador.js`). Liga/desliga, 4 horários com interruptor próprio, "Ativar neste aparelho" (pede a permissão), "Desativar",
+    "Enviar notificação de teste". No iPhone só funciona com o app instalado na Tela de Início (iOS 16.4+); a tela explica.
+    No `npm run dev` não há service worker, então não há push (a tela avisa).
+  - Testado: migration com PGlite (18 cenários: RLS, grants, reserva 1x, limpeza > 7 dias), controller com PGlite e role do app
+    (32 cenários), envio real para um servidor HTTPS local (VAPID, aes128gcm, TTL, 410 = expirada), tela com jsdom (20) e `sw.js` (7).
+    NÃO testado com um navegador e um serviço de push de verdade (depende das chaves e do deploy).
+  - Fora do escopo por enquanto: pular o lembrete quando já houver lançamento no dia; cancelar a inscrição ao sair da conta
+    (aparelho compartilhado continua recebendo os lembretes de quem ativou até desativar).
 - Cartões (back, 2026-11-10): `GET /cartoes` -> `{ cartoes, pode_cadastrar }` (qualquer membro; principal primeiro;
   sem arquivados); `POST /cartoes/cadastrar` body `{ nome, final, idUsuario, limite?, diaFechamento?, diaVencimento?, principal? }`
   SÓ Admin da família (ou dono do app). Regras: `final` = 4 dígitos; dono precisa ser da mesma família; `principal`

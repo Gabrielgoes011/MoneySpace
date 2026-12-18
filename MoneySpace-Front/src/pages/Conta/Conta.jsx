@@ -1,4 +1,4 @@
-// Minha conta: dados pessoais, troca de senha e autenticação em dois fatores (2FA).
+// Minha conta: dados pessoais, troca de senha, autenticação em dois fatores (2FA) e lembretes.
 // Tudo de quem está logado. Perfil de acesso (Admin/Membro) não muda aqui.
 import { useEffect, useState } from 'react';
 import { Button, Card, Spinner, useOverlayState } from '@heroui/react';
@@ -6,6 +6,7 @@ import { FiKey } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { buscarMinhaConta } from '../../services/contaService';
 import DadosPessoais from './componentes/DadosPessoais';
+import Lembretes from './componentes/Lembretes';
 import Seguranca2fa from './componentes/Seguranca2fa';
 import TrocarSenhaModal from './componentes/TrocarSenhaModal';
 
@@ -39,35 +40,49 @@ export default function Conta() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-5">
+    <div className="mx-auto w-full max-w-6xl space-y-5">
       <div>
         <h1 className="text-2xl font-bold">Minha conta</h1>
-        <p className="text-sm text-muted">Seus dados, sua senha e a proteção do login</p>
+        <p className="text-sm text-muted">Seus dados, sua senha, a proteção do login e os lembretes</p>
       </div>
 
-      <Card>
-        <Card.Header><Card.Title>Dados pessoais</Card.Title></Card.Header>
-        <Card.Content>
-          <DadosPessoais key={conta.id} conta={conta} onSalvo={aoSalvarDados} />
-        </Card.Content>
-      </Card>
+      {/* PC: dados e segurança à esquerda, lembretes à direita. Celular: tudo em uma coluna */}
+      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+        <div className="space-y-5">
+          <Card>
+            <Card.Header><Card.Title>Dados pessoais</Card.Title></Card.Header>
+            <Card.Content>
+              <DadosPessoais key={conta.id} conta={conta} onSalvo={aoSalvarDados} />
+            </Card.Content>
+          </Card>
 
-      <Card>
-        <Card.Header><Card.Title>Senha</Card.Title></Card.Header>
-        <Card.Content className="gap-3">
-          <p className="text-sm text-muted">Use uma senha com no mínimo 8 caracteres e que você não usa em outros lugares.</p>
-          <Button variant="secondary" className="w-full sm:w-auto" onPress={modalSenha.open}>
-            <FiKey size={16} /> Trocar senha
-          </Button>
-        </Card.Content>
-      </Card>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Card>
+              <Card.Header><Card.Title>Senha</Card.Title></Card.Header>
+              <Card.Content className="flex flex-1 flex-col justify-between gap-3">
+                <p className="text-sm text-muted">Mínimo de 8 caracteres, sem repetir senha de outros lugares.</p>
+                <Button variant="secondary" className="w-full sm:w-auto sm:self-start" onPress={modalSenha.open}>
+                  <FiKey size={16} /> Trocar senha
+                </Button>
+              </Card.Content>
+            </Card>
 
-      <Card>
-        <Card.Header><Card.Title>Autenticação em dois fatores (2FA)</Card.Title></Card.Header>
-        <Card.Content>
-          <Seguranca2fa ativo={!!conta.mfa_ativo} onMudou={aoMudarDoisFatores} />
-        </Card.Content>
-      </Card>
+            <Card>
+              <Card.Header><Card.Title>Dois fatores (2FA)</Card.Title></Card.Header>
+              <Card.Content>
+                <Seguranca2fa ativo={!!conta.mfa_ativo} onMudou={aoMudarDoisFatores} />
+              </Card.Content>
+            </Card>
+          </div>
+        </div>
+
+        <Card>
+          <Card.Header><Card.Title>Lembretes de lançamento</Card.Title></Card.Header>
+          <Card.Content>
+            <Lembretes />
+          </Card.Content>
+        </Card>
+      </div>
 
       <TrocarSenhaModal state={modalSenha} />
     </div>

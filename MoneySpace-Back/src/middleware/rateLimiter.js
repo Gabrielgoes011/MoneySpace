@@ -58,4 +58,16 @@ const refreshLimiter = rateLimit({
   ),
 });
 
-export { loginLimiter, twoFactorLimiter, refreshLimiter };
+// Notificação de teste: janela de 10 minutos, até 5 envios por IP.
+// Cada envio chama o serviço de push do navegador, então não pode virar disparo em massa.
+const testePushLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, // 10 minutos
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: respostaLimite(
+    'Muitos testes de notificação. Aguarde alguns minutos e tente novamente.'
+  ),
+});
+
+export { loginLimiter, twoFactorLimiter, refreshLimiter, testePushLimiter };
