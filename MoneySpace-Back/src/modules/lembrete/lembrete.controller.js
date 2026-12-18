@@ -21,7 +21,8 @@ import {
   salvarConfigRepository,
   listarInscricoesRepository,
   salvarInscricaoRepository,
-  apagarInscricaoRepository
+  apagarInscricaoRepository,
+  contarPendentesRepository
 } from './lembrete.Repositories.js';
 
 //horários sugeridos para quem ainda não configurou (o lembrete começa desligado)
@@ -336,9 +337,34 @@ async function testarNotificacao(req, res) {
 }
 //#endregion
 
+//#region => número no ícone do app
+//resposta: { pendentes } = lançamentos pendentes da fatura atual da família (cartão principal, fatura mais recente)
+async function buscarPendentes(req, res) {
+  try {
+    //1º passo: o número é da família do usuário, nunca da que o dono do app está vendo
+    const familiaAtivaPedida = String(req.headers['x-familia-ativa'] ?? '').trim().toLowerCase();
+    if (familiaAtivaPedida && familiaAtivaPedida !== String(req.user.id_familia).toLowerCase()) {
+      return httpResponse.conflict(res, 'Volte para a sua família para ver os pendentes.');
+    }
+
+    //2º passo: conta no banco
+    const pendentes = await contarPendentesRepository(req.db);
+
+    //retorna o número
+    return httpResponse.success(res, 'Pendentes contados com sucesso!', { pendentes });
+
+  } catch (error) {
+    console.error('Erro ao contar os pendentes na etapa do controller:', error);
+    const secureMessage = pgErrorHandler(error, 'Erro ao contar os pendentes.');
+    return httpResponse.error(res, secureMessage);
+  }
+}
+//#endregion
+
 //#region => exportação das funções
 export {
   buscarLembretes,
+  buscarPendentes,
   configurarLembretes,
   inscreverAparelho,
   cancelarAparelho,

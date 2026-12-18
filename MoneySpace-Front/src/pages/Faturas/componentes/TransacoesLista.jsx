@@ -5,11 +5,12 @@
 // No celular a ordenação é um select. Status e categoria são editáveis na linha.
 import { Fragment, useState } from 'react';
 import { Table, Card, Chip, Select, ListBox, Pagination, Button, SearchField, Popover, Input } from '@heroui/react';
-import { FiEdit2, FiTrash2, FiChevronDown, FiArrowUp, FiArrowDown, FiFilter, FiX, FiUsers } from 'react-icons/fi';
+import { FiEdit2, FiTrash2, FiChevronDown, FiArrowUp, FiArrowDown, FiFilter, FiX, FiUsers, FiCheck } from 'react-icons/fi';
 import { STATUS } from '../../../utils/statusFatura';
 import { moeda, moedaTela, dataCurta, properCase } from '../../../utils/formatar';
 import useIsMobile from '../../../hooks/useIsMobile';
 import Seletor from '../../../components/Seletor';
+import LinhaDeslizavel from '../../../components/LinhaDeslizavel';
 
 // '2026-12-14' -> 'sex., 14/12' (a data vem sem horário; UTC evita cair no dia anterior pelo fuso)
 const formatoDiaSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' });
@@ -148,6 +149,12 @@ const OPCOES_ORDEM = [
 // Cores de cada status (ponto e texto). Classes escritas por extenso para o Tailwind gerar todas.
 const COR_PONTO = { warning: 'bg-warning', success: 'bg-success', accent: 'bg-accent' };
 const COR_TEXTO = { warning: 'text-warning', success: 'text-success', accent: 'text-accent' };
+// Fundo das ações de status ao deslizar o card (celular).
+const COR_ACAO = {
+  warning: 'bg-warning text-warning-foreground',
+  success: 'bg-success text-success-foreground',
+  accent: 'bg-accent text-accent-foreground',
+};
 
 // Valor usado para ordenar cada coluna.
 const VALOR_ORDENACAO = {
@@ -332,6 +339,8 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
   const [porPagina, setPorPagina] = useState(10);
   const [pesquisa, setPesquisa] = useState('');
   const [ordem, setOrdem] = useState(ORDEM_PADRAO);
+  // Celular: card aberto pelo gesto de deslizar ({ id, lado }). Só um por vez.
+  const [linhaAberta, setLinhaAberta] = useState(null);
 
   // Qualquer filtro novo volta para a 1ª página.
   const filtrar = (definir) => (valor) => { definir(valor); setPagina(1); };
@@ -434,6 +443,24 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
           {agruparPorDia && (posicao === 0 || itens[posicao - 1].data !== tr.data) && (
             <SeparadorDia data={tr.data} resumo={totaisPorDia.get(tr.data)} primeiro={posicao === 0} />
           )}
+          {/* Deslizar para a direita: trocar o status. Para a esquerda: editar ou excluir. Fatura fechada não desliza. */}
+          <LinhaDeslizavel
+            aberta={linhaAberta?.id === tr.id ? linhaAberta.lado : null}
+            onAbrir={(lado) => setLinhaAberta(lado ? { id: tr.id, lado } : null)}
+            desabilitado={bloqueada}
+            acoesInicio={Object.entries(STATUS).map(([chave, s]) => ({
+              id: chave,
+              rotulo: `Marcar ${tr.estabelecimento} como ${s.label}`,
+              rotuloCurto: chave === 'no_fechamento' ? 'Fechamento' : s.label,
+              icone: chave === tr.status ? FiCheck : undefined,
+              cor: COR_ACAO[s.color],
+              aoTocar: () => onStatus(tr.id, chave),
+            }))}
+            acoesFim={[
+              { id: 'editar', rotulo: `Editar ${tr.estabelecimento}`, rotuloCurto: 'Editar', icone: FiEdit2, cor: 'bg-default text-foreground', aoTocar: () => onEditar(tr) },
+              { id: 'excluir', rotulo: `Excluir ${tr.estabelecimento}`, rotuloCurto: 'Excluir', icone: FiTrash2, cor: 'bg-danger text-danger-foreground', aoTocar: () => onExcluir(tr) },
+            ]}
+          >
           <Card className={`gap-2 p-3 ${tr.rateado ? 'border border-accent/40 bg-accent/5' : ''}`}>
             <Card.Content className="gap-2">
               {/* 1ª linha: à esquerda nome (até 2 linhas) e data, portador, parcela e divisão; à direita valor e, embaixo dele, editar e excluir. */}
@@ -461,6 +488,7 @@ export default function TransacoesLista({ transacoes, categorias = [], onStatus,
               </div>
             </Card.Content>
           </Card>
+          </LinhaDeslizavel>
           </Fragment>
         ))}
         {rodape}

@@ -8,6 +8,8 @@ import { Router } from 'express';
 import {
   loginController,
   login2faController,
+  loginFaceIdOpcoesController,
+  loginFaceIdController,
   meController,
   refreshController,
   logoutController,
@@ -24,6 +26,9 @@ const router = Router();
 // ── Login ─────────────────────────────────────────────────────────────────
 router.post('/login', loginLimiter, loginController);
 router.post('/login/2fa', loginLimiter, login2faController);
+// Face ID no lugar do código: body { email, senha } -> { opcoes }; depois body { email, senha, resposta }
+router.post('/login/faceid/opcoes', loginLimiter, loginFaceIdOpcoesController);
+router.post('/login/faceid', loginLimiter, loginFaceIdController);
 
 // ── Sessão ──────────────────────────────────────────────────────────────────
 router.get('/me', verificaToken, meController);

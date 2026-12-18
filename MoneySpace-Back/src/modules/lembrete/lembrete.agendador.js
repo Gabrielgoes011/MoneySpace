@@ -17,7 +17,9 @@ import {
 const INTERVALO_MS = 60 * 1000;
 //lembrete que não chegou em 1 hora (aparelho sem rede) é descartado pelo serviço de push
 const VALIDADE_LEMBRETE_SEGUNDOS = 60 * 60;
-//o que aparece na notificação de cada horário (url = tela que abre ao tocar)
+//tocar no lembrete abre a fatura atual já com o formulário de lançar gasto
+const URL_LEMBRETE = '/faturas?lancar=1';
+//o que aparece na notificação de cada horário
 const MENSAGENS_LEMBRETE = {
   manha: { titulo: 'Bom dia! Já lançou tudo?', corpo: 'Confira se ficou algum gasto de ontem sem lançar.' },
   almoco: { titulo: 'Gastou algo hoje de manhã?', corpo: 'Lance agora, leva poucos segundos.' },
@@ -46,7 +48,14 @@ async function _executarRodada() {
       const mensagem = MENSAGENS_LEMBRETE[envio.periodo_envio];
       const resultadoEnvio = await enviarPush(
         { endpoint: envio.push_endpoint, chaveP256dh: envio.push_p256dh, chaveAuth: envio.push_auth },
-        { titulo: mensagem.titulo, corpo: mensagem.corpo, url: '/faturas', tag: `lembrete-${envio.periodo_envio}` },
+        {
+          titulo: mensagem.titulo,
+          corpo: mensagem.corpo,
+          url: URL_LEMBRETE,
+          tag: `lembrete-${envio.periodo_envio}`,
+          //número no ícone: os pendentes, e no mínimo 1 para o lembrete ficar visível até abrir o app
+          selo: Math.max(envio.pendentes ?? 0, 1)
+        },
         { validadeSegundos: VALIDADE_LEMBRETE_SEGUNDOS, topico: `lembrete-${envio.periodo_envio}` }
       );
 
@@ -64,7 +73,11 @@ async function _executarRodada() {
     const codigoErro = error.code || 'erro';
     if (codigoErro !== ultimoCodigoErro) {
       ultimoCodigoErro = codigoErro;
-      const dica = codigoErro === '42883' ? ' (migration-009-lembretes.sql não aplicada?)' : '';
+      const dicas = {
+        '42883': ' (migration-009-lembretes.sql não aplicada?)',
+        '42703': ' (migration-010-faceid-selo.sql não aplicada?)'
+      };
+      const dica = dicas[codigoErro] ?? '';
       console.error(`❌ Agendador de lembretes falhou: ${codigoErro}${dica}`);
     }
   } finally {

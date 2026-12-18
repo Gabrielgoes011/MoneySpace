@@ -27,10 +27,10 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   // Dono do app dentro de outra família: o back confere no banco se ele é master.
   // A pergunta "sou master?" não leva o header (senão um header velho daria 403).
-  // Lembretes são do próprio usuário: valem sempre na família dele, nunca na que o master está vendo.
+  // Lembretes e Face ID são do próprio usuário: valem sempre na família dele, nunca na que o master está vendo.
   const familiaAtiva = lerFamiliaAtiva();
   const url = String(config.url || '');
-  if (familiaAtiva && !url.includes('/familias/acesso') && !url.startsWith('/lembretes')) {
+  if (familiaAtiva && !url.includes('/familias/acesso') && !url.startsWith('/lembretes') && !url.startsWith('/faceid')) {
     config.headers['X-Familia-Ativa'] = familiaAtiva.id;
   }
 

@@ -19,8 +19,10 @@
 -- horário sai no máximo uma vez por dia, mesmo com o servidor reiniciando.
 --
 -- Idempotente: pode rodar mais de uma vez. Não apaga dados.
+-- ATENÇÃO: depois da migration 010, NÃO rodar esta de novo (o 6º passo tentaria voltar a função do agendador
+-- para a versão antiga e o banco recusa com "cannot change return type"). A versão final está na 010.
 -- Aplicar MANUALMENTE no DBeaver ou no SQL Editor do Neon, como dono (neondb_owner).
--- Mesma definição que está em db/script.sql (fonte da verdade).
+-- Mesma definição que está em db/script.sql (fonte da verdade), menos a função do agendador (seção 4.4).
 -- ATENÇÃO: nunca usar ponto e vírgula dentro de comentário SQL (o editor divide o texto ali).
 --
 -- REVERTER (se precisar):

@@ -2,13 +2,16 @@
 // Para criar um mês novo, o botão "Criar fatura" escolhe o mês.
 // PC: conferência fixa à esquerda e lançamentos à direita.
 // Celular: duas abas, "Resumo" (totais + conferência) e "Detalhes" (filtros + cards).
+// /faturas?lancar=1 (toque no lembrete): abre a fatura atual já com o formulário de lançar gasto.
 import { usePrivacidade } from '../../context/PrivacidadeContext';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Chip, Tabs, toast, useOverlayState } from '@heroui/react';
 import { FiPlus, FiChevronsLeft, FiGrid } from 'react-icons/fi';
 import Seletor from '../../components/Seletor';
 import { EsqueletoFatura } from '../../components/Esqueletos';
+import { useAoPuxarParaAtualizar } from '../../context/AtualizarContext';
+import { atualizarSelo } from '../../utils/seloApp';
 import useIsMobile from '../../hooks/useIsMobile';
 import { listarCartoesResumo } from '../../services/cartaoService';
 import { listarUsuarios } from '../../services/usuarioService';
@@ -51,6 +54,8 @@ export default function Faturas() {
   const [categorias, setCategorias] = useState([]);
   const [cartaoId, setCartaoId] = useState('');
   const [faturasCartao, setFaturasCartao] = useState([]); // faturas que já existem do cartão
+  const [faturasCarregadas, setFaturasCarregadas] = useState(false); // a lista do cartão já chegou?
+  const [parametros, setParametros] = useSearchParams();
   const [competenciaId, setCompetenciaId] = useState('');
   const [dados, setDados] = useState(null); // { cartao, fatura, lancamentos }
   const [carregandoFatura, setCarregandoFatura] = useState(false);
@@ -97,12 +102,13 @@ export default function Faturas() {
     return listarFaturasCartao(cartaoId)
       .then((resposta) => {
         setFaturasCartao(resposta.faturas);
+        setFaturasCarregadas(true);
         if (escolherPrimeira) setCompetenciaId(resposta.faturas[0]?.competencia ?? '');
       })
       .catch((e) => toast.danger(e.message));
   };
 
-  useEffect(() => { carregarFaturasCartao(true); }, [cartaoId]);
+  useEffect(() => { setFaturasCarregadas(false); carregarFaturasCartao(true); }, [cartaoId]);
 
   // Busca a fatura do cartão e competência escolhidos. Usada também depois de cada alteração.
   const carregarFatura = () => {
@@ -116,12 +122,40 @@ export default function Faturas() {
       .then((resposta) => {
         setDados(resposta);
         setSaldoTexto(formatarDinheiro(resposta.fatura?.saldoReserva ?? 0));
+        // os pendentes podem ter mudado: atualiza o número no ícone do app
+        atualizarSelo();
       })
       .catch((e) => toast.danger(e.message))
       .finally(() => setCarregandoFatura(false));
   };
 
   useEffect(() => { carregarFatura(); }, [cartaoId, competenciaId]);
+
+  // Puxar para atualizar (celular): recarrega a lista de faturas e a fatura aberta, sem perder o que está escolhido
+  useAoPuxarParaAtualizar(() => Promise.all([carregarFaturasCartao(false), carregarFatura()]));
+
+  // Veio do lembrete (?lancar=1): espera a fatura atual (cartão principal, mais recente) e abre o "Lançar gasto"
+  const pedirLancamento = parametros.get('lancar') === '1';
+  useEffect(() => {
+    if (!pedirLancamento || !cartoes) return;
+    const semCartao = cartoes.length === 0;
+    const faturaPronta = faturasCarregadas && !carregandoFatura
+      && (competenciaId === '' || dados?.fatura?.competencia === competenciaId);
+    if (!semCartao && !faturaPronta) return;
+
+    // tira o ?lancar=1 para não abrir de novo ao voltar nesta tela
+    setParametros({}, { replace: true });
+    const faturaAtual = dados?.fatura;
+    if (semCartao) return;
+    if (!faturaAtual) {
+      toast.warning('Crie a fatura do mês para lançar o gasto.');
+    } else if (faturaAtual.fechada) {
+      toast.warning('A fatura atual está fechada. Abra a próxima para lançar.');
+    } else {
+      setLancamentoEditando(null);
+      modalLancar.open();
+    }
+  }, [pedirLancamento, cartoes, faturasCarregadas, carregandoFatura, competenciaId, dados]);
 
   if (erro) {
     return <p className="rounded-xl border border-dashed border-separator p-10 text-center text-danger">{erro}</p>;
@@ -219,6 +253,7 @@ export default function Faturas() {
     const statusNovo = STATUS[chaveStatus].valorBanco;
     atualizarLancamentoNaTela(idLancamento, { statusTransacao: statusNovo });
     alterarStatusLancamento(idLancamento, statusNovo)
+      .then(() => atualizarSelo())
       .catch((e) => { toast.danger(e.message); carregarFatura(); });
   };
 

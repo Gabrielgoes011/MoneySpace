@@ -1,13 +1,16 @@
 // Casca do app: barra superior + lateral recolhível (PC) ou barra inferior (celular).
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Chip, Spinner } from '@heroui/react';
-import { FiSun, FiMoon, FiLayers, FiUsers, FiChevronDown, FiEye, FiEyeOff } from 'react-icons/fi';
+import { FiSun, FiMoon, FiLayers, FiUsers, FiChevronDown, FiEye, FiEyeOff, FiRefreshCw } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { usePrivacidade } from '../../context/PrivacidadeContext';
 import useIsMobile from '../../hooks/useIsMobile';
 import useBarraCompacta from '../../hooks/useBarraCompacta';
+import usePuxarParaAtualizar, { DISTANCIA_PARA_ATUALIZAR } from '../../hooks/usePuxarParaAtualizar';
+import { AtualizarContext } from '../../context/AtualizarContext';
+import { atualizarSelo } from '../../utils/seloApp';
 import MenuNavegacao from './MenuNavegacao';
 import BarraInferior from './BarraInferior';
 import { filtrarItens } from './navegacao';
@@ -65,6 +68,34 @@ export default function AppLayout() {
   const rolagemRef = useRef(null);
   const { pathname } = useLocation();
   const [barraCompacta, setBarraCompacta] = useBarraCompacta(rolagemRef, isMobile, pathname);
+
+  // Puxar para atualizar (celular): a tela aberta registra como se atualiza; sem registro, ela é remontada.
+  const atualizacaoDaTelaRef = useRef(null);
+  const [versaoTela, setVersaoTela] = useState(0);
+  const registrar = useCallback((funcao) => {
+    atualizacaoDaTelaRef.current = funcao;
+    return () => { if (atualizacaoDaTelaRef.current === funcao) atualizacaoDaTelaRef.current = null; };
+  }, []);
+  const contextoAtualizar = useMemo(() => ({ registrar }), [registrar]);
+  const atualizarTela = async () => {
+    atualizarSelo();
+    if (atualizacaoDaTelaRef.current) {
+      await atualizacaoDaTelaRef.current();
+    } else {
+      setVersaoTela((versao) => versao + 1);
+      // tempo para a tela remontada começar a buscar (o indicador não some num piscar)
+      await new Promise((resolver) => setTimeout(resolver, 400));
+    }
+  };
+  const { distancia, atualizando } = usePuxarParaAtualizar(rolagemRef, isMobile, atualizarTela);
+
+  // Número no ícone do app: atualiza ao abrir e sempre que o app volta para a frente
+  useEffect(() => {
+    atualizarSelo();
+    const aoVoltar = () => { if (document.visibilityState === 'visible') atualizarSelo(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => document.removeEventListener('visibilitychange', aoVoltar);
+  }, []);
 
   // dono do app dentro de outra família: mostra o nome dela e o aviso para voltar
   const familiaAtiva = ehMaster ? lerFamiliaAtiva() : null;
@@ -138,8 +169,20 @@ export default function AppLayout() {
           </aside>
         )}
 
-        <main ref={rolagemRef} className={`mx-auto w-full max-w-7xl ${isMobile ? 'min-w-0 overflow-y-auto overscroll-contain p-4 pb-[calc(var(--barra-fundo)+var(--barra-altura)+1rem)]' : 'p-8'}`}><Suspense fallback={<div className="flex justify-center p-16"><Spinner /></div>}><Outlet /></Suspense></main>
+        <main ref={rolagemRef} className={`mx-auto w-full max-w-7xl ${isMobile ? 'min-w-0 overflow-y-auto overscroll-contain p-4 pb-[calc(var(--barra-fundo)+var(--barra-altura)+1rem)]' : 'p-8'}`}><AtualizarContext.Provider value={contextoAtualizar}><Suspense fallback={<div className="flex justify-center p-16"><Spinner /></div>}><Outlet key={versaoTela} /></Suspense></AtualizarContext.Provider></main>
       </div>
+
+      {/* ── Puxar para atualizar (celular): bolinha que desce com o dedo e gira até os dados chegarem ── */}
+      {isMobile && (distancia > 0 || atualizando) && (
+        <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+3.5rem)] z-30 flex justify-center"
+          style={{ transform: `translateY(${distancia - 28}px)`, opacity: Math.min(1, distancia / DISTANCIA_PARA_ATUALIZAR) }}>
+          <span className="flex size-10 items-center justify-center rounded-full border border-separator bg-background text-accent shadow-md">
+            <FiRefreshCw size={18} className={atualizando ? 'animate-spin' : ''}
+              style={atualizando ? undefined : { transform: `rotate(${distancia * 3}deg)` }} />
+            {atualizando && <span className="sr-only">Atualizando</span>}
+          </span>
+        </div>
+      )}
 
       {/* ── Barra inferior (celular) ─────────────────────────── */}
       {isMobile && (

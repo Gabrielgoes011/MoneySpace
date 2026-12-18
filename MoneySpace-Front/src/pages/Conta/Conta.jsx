@@ -1,4 +1,4 @@
-// Minha conta: dados pessoais, troca de senha, autenticação em dois fatores (2FA) e lembretes.
+// Minha conta: dados pessoais, troca de senha, autenticação em dois fatores (2FA), Face ID e lembretes.
 // Tudo de quem está logado. Perfil de acesso (Admin/Membro) não muda aqui.
 import { useEffect, useState } from 'react';
 import { Button, Card, Spinner, useOverlayState } from '@heroui/react';
@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { buscarMinhaConta } from '../../services/contaService';
 import DadosPessoais from './componentes/DadosPessoais';
 import Lembretes from './componentes/Lembretes';
+import FaceId from './componentes/FaceId';
 import Seguranca2fa from './componentes/Seguranca2fa';
 import TrocarSenhaModal from './componentes/TrocarSenhaModal';
 
@@ -74,6 +75,13 @@ export default function Conta() {
               </Card.Content>
             </Card>
           </div>
+
+          <Card>
+            <Card.Header><Card.Title>Face ID</Card.Title></Card.Header>
+            <Card.Content>
+              <FaceId mfaAtivo={!!conta.mfa_ativo} />
+            </Card.Content>
+          </Card>
         </div>
 
         <Card>

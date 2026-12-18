@@ -10,6 +10,7 @@ import { rlsMiddleware } from '../../middleware/rlsMiddleware.js';
 import { testePushLimiter } from '../../middleware/rateLimiter.js';
 import {
   buscarLembretes,
+  buscarPendentes,
   configurarLembretes,
   inscreverAparelho,
   cancelarAparelho,
@@ -21,6 +22,9 @@ const router = Router();
 // Rotas para lembretes
 router.get('/lembretes', verificaToken, rlsMiddleware, buscarLembretes);
 //resposta: { config, pushDisponivel, chavePublica, aparelhos }
+
+router.get('/lembretes/pendentes', verificaToken, rlsMiddleware, buscarPendentes);
+//resposta: { pendentes } (número no ícone do app)
 
 router.post('/lembretes/configurar', verificaToken, rlsMiddleware, configurarLembretes);
 //body: { ativo, horarioManha, horarioAlmoco, horarioTarde, horarioNoite } (horário null = desligado)

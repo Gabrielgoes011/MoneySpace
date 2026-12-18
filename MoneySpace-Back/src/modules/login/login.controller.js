@@ -16,7 +16,20 @@ import httpResponse from '../../utils/httpResponse.js';
 import pgErrorHandler from '../../utils/pgErrorHandler.js';
 import { encryptText, decryptText } from '../../utils/crypto.js';
 import { SEGREDO_ACESSO, SEGREDO_REFRESH } from '../../config/segredos.js';
-import { findUserByEmail, findUserById, updateUser2fa } from './login.repositories.js';
+import {
+  configuracaoWebAuthn,
+  gravarDesafio,
+  lerDesafio,
+  gerarOpcoesEntrada,
+  conferirEntrada
+} from '../../utils/webAuthn.js';
+import {
+  findUserByEmail,
+  findUserById,
+  updateUser2fa,
+  listarPasskeysLogin,
+  usarPasskeyLogin
+} from './login.repositories.js';
 
 const APP_NAME = process.env.APP_NAME || 'MoneySpace';
 
@@ -218,6 +231,100 @@ async function login2faController(req, res) {
   } catch (error) {
     console.error('Erro no login 2FA na etapa do controller:', error);
     return httpResponse.error(res, mensagemDeErro(error, 'Não foi possível concluir o login com 2FA.'), 401);
+  }
+}
+
+// Face ID como segundo fator (no lugar do código do app), em dois passos:
+//   1) /login/faceid/opcoes: confere e-mail e senha e devolve o desafio para o aparelho assinar
+//   2) /login/faceid: confere de novo e-mail e senha, a assinatura do aparelho e grava a sessão
+// Só vale com o 2FA ligado: o código do app continua sendo a reserva em aparelho sem Face ID.
+async function loginFaceIdOpcoesController(req, res) {
+  try {
+    //recebe os dados do body
+    const dados = {
+      email: req.body.email,
+      senha: req.body.senha
+    };
+
+    if (!dados.email || !dados.senha) {
+      return httpResponse.validationError(res, 'E-mail e senha são obrigatórios.');
+    }
+
+    //1º passo: e-mail e senha (mesma mensagem genérica do login)
+    const usuario = await findUserByEmail(dados.email);
+    if (!usuario || !(await bcrypt.compare(dados.senha, usuario.senha))) {
+      return httpResponse.error(res, 'E-mail ou senha inválidos.', 401);
+    }
+
+    //2º passo: Face ID é segundo fator, então só com o 2FA ligado
+    if (!usuario.mfa_ativo) {
+      return httpResponse.validationError(res, 'O Face ID só funciona com o 2FA ligado.');
+    }
+
+    //3º passo: precisa ter pelo menos um Face ID cadastrado
+    const passkeys = await listarPasskeysLogin(usuario.id);
+    if (passkeys.length === 0) {
+      return httpResponse.notFound(res, 'Nenhum Face ID cadastrado. Use o código do app.');
+    }
+
+    //4º passo: gera o desafio e guarda no cookie de uso único
+    const configuracao = configuracaoWebAuthn(req);
+    const opcoes = await gerarOpcoesEntrada(passkeys, configuracao.rpID);
+    gravarDesafio(res, opcoes.challenge, usuario.id, 'login');
+
+    return httpResponse.success(res, 'Confirme com o Face ID.', { opcoes }, 200);
+  } catch (error) {
+    console.error('Erro ao preparar o login com Face ID na etapa do controller:', error);
+    return httpResponse.error(res, mensagemDeErro(error, 'Não foi possível preparar o Face ID.'), 500);
+  }
+}
+
+async function loginFaceIdController(req, res) {
+  try {
+    //recebe os dados do body
+    const dados = {
+      email: req.body.email,
+      senha: req.body.senha,
+      resposta: req.body.resposta
+    };
+
+    if (!dados.email || !dados.senha || !dados.resposta) {
+      return httpResponse.validationError(res, 'E-mail, senha e Face ID são obrigatórios.');
+    }
+
+    //1º passo: e-mail e senha de novo (o desafio sozinho não abre sessão)
+    const usuario = await findUserByEmail(dados.email);
+    if (!usuario || !(await bcrypt.compare(dados.senha, usuario.senha))) {
+      return httpResponse.error(res, 'E-mail ou senha inválidos.', 401);
+    }
+    if (!usuario.mfa_ativo) {
+      return httpResponse.validationError(res, 'O Face ID só funciona com o 2FA ligado.');
+    }
+
+    //2º passo: o desafio precisa ser deste usuário, para login e ainda válido
+    const desafio = lerDesafio(req, res, usuario.id, 'login');
+    if (!desafio) {
+      return httpResponse.error(res, 'O Face ID demorou demais. Tente de novo.', 401);
+    }
+
+    //3º passo: confere a assinatura com a chave pública guardada
+    const passkeys = await listarPasskeysLogin(usuario.id);
+    const resultado = await conferirEntrada(dados.resposta, desafio, passkeys, configuracaoWebAuthn(req));
+    if (!resultado.valido) {
+      return httpResponse.error(res, 'Não foi possível confirmar o Face ID.', 401);
+    }
+    await usarPasskeyLogin(usuario.id, resultado.credencialId, resultado.contador);
+
+    //4º passo: grava a sessão, igual ao login com código
+    setAccessCookie(res, gerarAccessToken(usuario));
+    setRefreshCookie(res, gerarRefreshToken(usuario.id));
+
+    return httpResponse.success(res, 'Login com Face ID bem-sucedido!', {
+      usuario: montarUsuarioPublico(usuario),
+    }, 200);
+  } catch (error) {
+    console.error('Erro no login com Face ID na etapa do controller:', error);
+    return httpResponse.error(res, mensagemDeErro(error, 'Não foi possível concluir o login com Face ID.'), 401);
   }
 }
 
@@ -444,6 +551,8 @@ async function validarCodigo2faController(req, res) {
 export {
   loginController,
   login2faController,
+  loginFaceIdOpcoesController,
+  loginFaceIdController,
   meController,
   refreshController,
   logoutController,

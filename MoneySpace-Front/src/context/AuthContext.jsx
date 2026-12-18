@@ -10,6 +10,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
 import { verificarAcessoMaster } from '../services/familiaService';
 import { limparFamiliaAtiva } from '../services/familiaAtiva';
+import { marcarDesbloqueado } from '../utils/faceIdNavegador';
 
 // Cria o contexto
 const AuthContext = createContext();
@@ -85,6 +86,8 @@ export function AuthProvider({ children }) {
 
   // Depois do login, o back já gravou o cookie. Aqui só guardamos o perfil.
   const login = (userData) => {
+    // acabou de entrar com senha (e código ou Face ID): não mostra a tela de bloqueio agora
+    marcarDesbloqueado();
     setUser(userData);
     localStorage.setItem('user', JSON.stringify(userData));
   };

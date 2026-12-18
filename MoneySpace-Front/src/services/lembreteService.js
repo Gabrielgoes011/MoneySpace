@@ -4,6 +4,7 @@
 //   POST /lembretes/inscrever  body { endpoint, chaveP256dh, chaveAuth, aparelho }
 //   POST /lembretes/cancelar   body { endpoint }
 //   POST /lembretes/testar     -> { total, enviados, removidos }
+//   GET  /lembretes/pendentes  -> { pendentes }
 import api from './api';
 
 // Extrai a mensagem do backend ({ success:false, message }) para o toast.
@@ -25,6 +26,11 @@ export async function inscreverAparelho(inscricao) {
 
 export async function cancelarAparelho(endpoint) {
   return api.post('/lembretes/cancelar', { endpoint }).then((r) => r.data.data).catch(comMensagem);
+}
+
+// Lançamentos pendentes da fatura atual (número no ícone do app)
+export async function buscarPendentes() {
+  return api.get('/lembretes/pendentes').then((r) => r.data.data.pendentes).catch(comMensagem);
 }
 
 // O servidor espera a resposta do serviço de push de cada aparelho: prazo maior que o padrão de 10 s.

@@ -4,9 +4,10 @@
 // Estrutura mínima: contextos globais + rotas (login público e a tela de
 // boas-vindas protegida). Base para crescer o app a partir daqui.
 
-import { lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { Toast } from '@heroui/react';
+import TravaFaceId from './components/TravaFaceId';
 
 // Provedores de contexto
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -47,6 +48,22 @@ function App() {
   );
 }
 
+// Toque na notificação com o app já aberto: o service worker pede para abrir a tela (ex.: /faturas?lancar=1).
+// Navega por dentro do app (sem recarregar). Só aceita caminhos do próprio app.
+function OuvirServiceWorker() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined;
+    const aoReceber = (evento) => {
+      const { tipo, url } = evento.data ?? {};
+      if (tipo === 'abrir' && typeof url === 'string' && url.startsWith('/') && !url.startsWith('//')) navigate(url);
+    };
+    navigator.serviceWorker.addEventListener('message', aoReceber);
+    return () => navigator.serviceWorker.removeEventListener('message', aoReceber);
+  }, [navigate]);
+  return null;
+}
+
 // ========================================
 // ROTAS (login público + welcome protegida)
 // ========================================
@@ -65,6 +82,10 @@ function AppRoutes() {
   }
 
   return (
+    <>
+    <OuvirServiceWorker />
+    {/* Face ID ao abrir o app (só no aparelho que ativou). Cobre a tela inteira até o servidor confirmar. */}
+    {autenticado && <TravaFaceId />}
     <Routes>
       {/* Login - público */}
       <Route
@@ -92,6 +113,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/login" />} />
       )}
     </Routes>
+    </>
   );
 }
 

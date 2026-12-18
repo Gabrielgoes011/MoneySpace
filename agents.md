@@ -154,12 +154,15 @@ MoneySpace-Back/
   src/modules/relatorios/                 relatorios.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /relatorios/fatura, /relatorios/semanal, /relatorios/pendencias ?faturaId=)
   src/modules/rateio/                     rateio.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /rateio?lancamentoId=, POST /rateio/partes/{cadastrar,editar/:id,deletar/:id,pagar/:id,absorver/:id}, POST /rateio/pagamentos/deletar/:id)
   src/modules/lembrete/                   lembrete.{controller,Repositories,routes,agendador}.js (IMPLEMENTADO: GET /lembretes, POST /lembretes/{configurar,inscrever,cancelar,testar})
-  src/utils/{httpResponse,pgErrorHandler,crypto,cpf,webPush}.js
+  src/modules/faceid/                     faceId.{controller,Repositories,routes}.js (IMPLEMENTADO: GET /faceid, POST /faceid/{cadastro/opcoes,cadastrar,remover/:id,desbloqueio/opcoes,desbloquear})
+  src/utils/{httpResponse,pgErrorHandler,crypto,cpf,webPush,webAuthn}.js
 MoneySpace-Front/
   index.html (meta iOS/PWA) · public/{manifest.webmanifest,sw.js,icons/*}
   src/App.jsx                             providers (Auth, Theme) + rotas
   src/context/                            AuthContext, ThemeContext
-  src/services/{api,usuarioService,faturaService,lembreteService}.js · src/utils/pushNavegador.js (push neste aparelho)
+  src/services/{api,usuarioService,faturaService,lembreteService,faceIdService}.js · src/utils/pushNavegador.js (push neste aparelho)
+  src/utils/{faceIdNavegador,seloApp}.js · src/components/{LinhaDeslizavel,TravaFaceId}.jsx
+  src/context/AtualizarContext.jsx + src/hooks/usePuxarParaAtualizar.js (puxar para atualizar)
   src/hooks/useIsMobile.js · src/utils/formatar.js (moeda, %, data, cpfMascara, dataHora, iniciais, gerarCompetencias)
   src/utils/statusFatura.js               STATUS (chave da tela <-> valor do banco: 'na_hora' <-> 'na hora')
   src/components/Seletor.jsx              Select {id,nome}
@@ -168,7 +171,7 @@ MoneySpace-Front/
 ```
 Rotas do front: `/login` · `/dashboard` (padrão) · `/faturas` · `/cadastros` (hub) ·
 `/cadastros/usuarios` · `/cadastros/familias` (só master) · `/cadastros/contas` e `/cadastros/categorias` (EmBreve) · `/perfil`.
-Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/*`, `/familias`, `/usuarios`, `/categorias`, `/cartoes`, `/dashboard`, `/lembretes`, health.
+Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/*`, `/familias`, `/usuarios`, `/categorias`, `/cartoes`, `/dashboard`, `/lembretes`, `/faceid`, `/login/faceid/*`, health.
 
 ## ESTADO
 - Login/2FA/logout: funcionando. NÃO existe desativar usuário (colunas `ativo`/`ultimo_acesso` não existem no Neon; decisão do Gabriel: por enquanto não quer).
@@ -398,7 +401,9 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
   `POST /categorias` body `{ valor }` (só is_master; valor trim + espaços colapsados + minúsculo; `ordem` = MAX+1;
   duplicata -> 409). Front: `pages/Categorias`, `services/categoriaService.js`. SEM editar/excluir (ver DÍVIDAS).
 - PWA: manifest + service worker (só em produção; nunca cacheia `/api`) + ícones verdes (rascunho).
-  `sw.js` (cache `moneyspace-v2`) também trata `push` (sempre mostra a notificação) e `notificationclick` (abre a `url` do push, só do próprio app).
+  `sw.js` (cache `moneyspace-v3`) também trata `push` (sempre mostra a notificação; `selo` põe o número no ícone) e
+  `notificationclick` (app fechado: abre a `url`; app aberto: foca e manda `postMessage({ tipo: 'abrir', url })`, que o
+  `OuvirServiceWorker` do `App.jsx` navega por dentro. Só caminhos do próprio app).
 - LEMBRETES (2026-11-15, back autorizado pelo Gabriel): notificação push para lembrar de lançar os gastos, por USUÁRIO.
   EXIGE `db/migrations/migration-009-lembretes.sql` (também em `script.sql`, seção 4.3) aplicada no Neon como dono (aplicação NÃO confirmada).
   STATUS (2026-11-15): chaves VAPID geradas e colocadas no `.env.development` pelo Gabriel. FALTA: confirmar a migration 009 no Neon,
@@ -425,9 +430,38 @@ Rotas do back: `/login`, `/login/2fa`, `/me`, `/auth/refresh`, `/logout`, `/2fa/
     No `npm run dev` não há service worker, então não há push (a tela avisa).
   - Testado: migration com PGlite (18 cenários: RLS, grants, reserva 1x, limpeza > 7 dias), controller com PGlite e role do app
     (32 cenários), envio real para um servidor HTTPS local (VAPID, aes128gcm, TTL, 410 = expirada), tela com jsdom (20) e `sw.js` (7).
-    NÃO testado com um navegador e um serviço de push de verdade (depende das chaves e do deploy).
+    CONFIRMADO no iPhone do Gabriel (2026-11-15): teste e lembrete das 16:00 chegaram. O "from MoneySpace" embaixo do título é
+    do iOS (notificação de app web), não dá para tirar.
+  - Lembrete abre `/faturas?lancar=1` (ver CELULAR) e manda `selo` = pendentes (mínimo 1). Isso exige a migration 010.
   - Fora do escopo por enquanto: pular o lembrete quando já houver lançamento no dia; cancelar a inscrição ao sair da conta
     (aparelho compartilhado continua recebendo os lembretes de quem ativou até desativar).
+- CELULAR (2026-11-15, back autorizado pelo Gabriel): 5 recursos. EXIGE `db/migrations/migration-010-faceid-selo.sql`
+  (também em `script.sql`, seção 4.4) aplicada no Neon ANTES de subir o código (sem ela o agendador falha com 42703).
+  A 010 recria `fn_lembrete_reservar_envios` (agora devolve `pendentes`). Depois dela NÃO rodar a 009 de novo.
+  1. LEMBRETE ABRE O LANÇAMENTO: `/faturas?lancar=1` espera a fatura atual (cartão principal, mais recente) e abre o
+     `LancamentoFormModal`; fatura fechada ou inexistente = aviso. O parâmetro sai da URL depois.
+  2. PUXAR PARA ATUALIZAR (só celular): gesto no `<main>` (`usePuxarParaAtualizar`, dispara com 70 px amortecidos).
+     A tela registra como se atualiza com `useAoPuxarParaAtualizar(fn)`; Faturas registra (mantém cartão e fatura).
+     Tela sem registro é remontada (`<Outlet key={versaoTela}>`).
+  3. NÚMERO NO ÍCONE: `GET /lembretes/pendentes` -> `{ pendentes }` (`fn_contar_pendentes_fatura_atual`, SECURITY INVOKER:
+     pendentes da fatura mais recente do cartão principal, sem "Pagamento de fatura" e valor <= 0). Atualiza ao abrir, ao
+     voltar para o app, ao carregar a fatura e ao trocar status. Lembrete põe max(pendentes, 1) pelo `sw.js`.
+  4. DESLIZAR O CARD (só celular, `LinhaDeslizavel`): direita = os 3 status, esquerda = Editar e Excluir. Fatura fechada
+     não desliza. Ao virar arrasto, dispara `pointercancel` nos botões de dentro (senão o select abriria ao soltar).
+  5. FACE ID (passkey/WebAuthn, `@simplewebauthn/server` 14 e `/browser` 14; server exige Node >= 22): tabela `usuario_passkey`
+     (só a chave PÚBLICA). Cadastro em Minha conta (card "Face ID", `componentes/FaceId.jsx`) exige 2FA ligado E o código atual.
+     LOGIN: com 2FA, se o aparelho tem a marca `faceid:aparelho` (localStorage) para o e-mail, pede o Face ID no lugar do código
+     (`/login/faceid/opcoes` e `/login/faceid`, ambos conferem a senha de novo). Sem marca, cancelou ou 404 = código.
+     ABRIR O APP: `TravaFaceId` cobre a tela ao abrir com sessão e ao voltar depois de 1 min fora; `/faceid/desbloquear`
+     confere a assinatura (falha = 400, não 401). "Entrar com senha" faz logout. Logo após o login não trava (`marcarDesbloqueado`).
+     Desafio: cookie httpOnly `desafioFaceId` (JWT tipo `desafio_faceid`, 5 min, uso único, preso ao usuário e à finalidade).
+     Origem/rpID: `utils/webAuthn.js` aceita a própria origem e as do `CORS_ORIGIN`. A passkey fica presa ao domínio:
+     a cadastrada em localhost não vale na Discloud (cadastrar de novo lá).
+  Testado: migration 010 com PGlite (16), back do Face ID com um autenticador simulado que assina de verdade (33: origem falsa,
+  desafio reusado, outra chave, sem rosto, outro usuário, remover), front com jsdom (39: deslizar, puxar, ?lancar=1, login,
+  trava, cadastro, selo) e `sw.js` (6). NÃO testado num iPhone de verdade.
+  LIMITAÇÃO: a sessão dura 15 min e não renova (o `api.js` não chama `/auth/refresh`, e o cookie do refresh tem path `/auth/refresh`,
+  diferente de `/api/auth/refresh`). Depois disso cai no login (senha + Face ID). Mesmo bug corrigido no fii-track.
 - Cartões (back, 2026-11-10): `GET /cartoes` -> `{ cartoes, pode_cadastrar }` (qualquer membro; principal primeiro;
   sem arquivados); `POST /cartoes/cadastrar` body `{ nome, final, idUsuario, limite?, diaFechamento?, diaVencimento?, principal? }`
   SÓ Admin da família (ou dono do app). Regras: `final` = 4 dígitos; dono precisa ser da mesma família; `principal`

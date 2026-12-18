@@ -120,6 +120,20 @@ async function apagarInscricaoRepository(db, idUsuario, endpoint) {
 }
 //#endregion
 
+//#region => Query do número no ícone do app
+//pendentes da fatura atual da família do contexto (cartão principal, fatura mais recente)
+async function contarPendentesRepository(db) {
+
+    //executa a função do banco (respeita o RLS: só conta a família do contexto)
+    const resultado = await db.query(`
+        SELECT fn_contar_pendentes_fatura_atual(current_setting('app.current_familia_id', true)::uuid) AS pendentes`
+    );
+
+    //retorna o número
+    return resultado.rows[0].pendentes;
+}
+//#endregion
+
 //#region => Queries do agendador (sem usuário logado, só funções SECURITY DEFINER)
 //reserva e devolve os envios da hora (o banco usa o próprio relógio em America/Sao_Paulo)
 async function reservarEnviosRepository(pool) {
@@ -131,11 +145,12 @@ async function reservarEnviosRepository(pool) {
             a.periodo_envio,
             a.push_endpoint,
             a.push_p256dh,
-            a.push_auth
+            a.push_auth,
+            a.pendentes
         FROM fn_lembrete_reservar_envios() a`
     );
 
-    //retorna um item por aparelho que deve receber o lembrete
+    //retorna um item por aparelho que deve receber o lembrete (com os pendentes da família, para o número no ícone)
     return resultado.rows;
 }
 
@@ -157,6 +172,7 @@ export {
     listarInscricoesRepository,
     salvarInscricaoRepository,
     apagarInscricaoRepository,
+    contarPendentesRepository,
     reservarEnviosRepository,
     removerInscricaoExpiradaRepository
 }

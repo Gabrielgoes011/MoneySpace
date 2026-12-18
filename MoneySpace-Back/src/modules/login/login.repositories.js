@@ -77,10 +77,45 @@ async function updateUser2fa(userId, updates) {
 }
 //#endregion
 
+//#region => queries para Face ID (passkey) no login e no desbloqueio
+//chaves de Face ID do usuário (migration 010). Roda sem contexto de família, pela função SECURITY DEFINER.
+async function listarPasskeysLogin(idUsuario) {
+    const db = await openDb();
+
+    //executa a função do banco
+    const result = await db.query(`
+        SELECT
+            a.credencial_id,
+            a.chave_publica,
+            a.contador,
+            a.transportes
+        FROM fn_login_listar_passkeys($1) a
+    `, [idUsuario]);
+
+    //retorna a lista de chaves (vazia = sem Face ID)
+    return result.rows;
+}
+
+//grava o contador novo e a hora do uso depois de um Face ID válido
+async function usarPasskeyLogin(idUsuario, credencialId, contador) {
+    const db = await openDb();
+
+    //executa a função do banco
+    const result = await db.query(`
+        SELECT fn_login_usar_passkey($1::uuid, $2::text, $3::bigint) AS atualizados
+    `, [idUsuario, credencialId, contador]);
+
+    //retorna quantas chaves foram atualizadas (1 = ok)
+    return result.rows[0].atualizados;
+}
+//#endregion
+
 //#region => exportação das funções
 export {
     findUserByEmail,
     findUserById,
     updateUser2fa,
+    listarPasskeysLogin,
+    usarPasskeyLogin,
 };
 //#endregion
